@@ -2,6 +2,7 @@ import { createVar, EventDispatcher, type EventObserver, type Var, type Vary } f
 import type { Point } from "../geo/point"
 import { RectBounds } from "../graphics/rect-bounds"
 import type { PointerActionEvent } from "../input/pointer-action-event"
+import type { PointerKind } from "../input/pointer-observer"
 import { layoutEpoch } from "../layout-epoch"
 import type { ViewBox } from "../layouts/view-box"
 import { type DrawState, View, type ViewOptions } from "../view"
@@ -115,6 +116,8 @@ export interface ShapeBatchItemEvent {
   readonly localPosition: Point
   /** Where the pointer is on the surface, in device pixels. */
   readonly viewportPosition: Point
+  /** What clicked: `"mouse"`, `"touch"` or `"pen"`. Set on clicks; absent on hover changes. */
+  readonly pointerType?: PointerKind
 }
 
 export interface ShapeBatchOptions extends Omit<ViewOptions, "viewBox" | "size" | "onClick"> {
@@ -590,7 +593,13 @@ export class ShapeBatch extends View {
       this._downIndex = -1
       this._downViewport = null
       if (clicked) {
-        const event: ShapeBatchItemEvent = { batch: this, index, localPosition: local, viewportPosition: action.viewportPosition }
+        const event: ShapeBatchItemEvent = {
+          batch: this,
+          index,
+          localPosition: local,
+          viewportPosition: action.viewportPosition,
+          pointerType: action.pointerType,
+        }
         action.deliverClick(() => this._onItemClick.dispatch(event))
       }
     }

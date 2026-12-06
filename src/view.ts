@@ -1,6 +1,7 @@
 import { Point } from "./geo/point"
 import { Size } from "./geo/size"
 import type { PointerActionEvent } from "./input/pointer-action-event"
+import type { PointerKind } from "./input/pointer-observer"
 import { createVar, type EventObserver, EventSafeDispatcher, isVariableOf, type IVary, type Var, type VarOrVal, Vary } from "@tioniq/eventiq"
 import { RectBounds } from "./graphics/rect-bounds"
 import { ViewBox } from "./layouts/view-box"
@@ -525,6 +526,7 @@ export class View extends LiveObject {
           viewportPosition: action.viewportPosition,
           localBounds: bounds,
           localPosition: actionPosition,
+          pointerType: action.pointerType,
         }
         action.deliverClick(() => this._onClick.dispatch(event, console.error))
       }
@@ -600,6 +602,11 @@ export interface ViewClickEvent {
   readonly viewportPosition: Point
   readonly localBounds: RectBounds
   readonly localPosition: Point
+  /**
+   * What clicked: `"mouse"`, `"touch"` or `"pen"` (or another `PointerEvent.pointerType`), from the
+   * pointer that pressed and released. A click held back by the scene's `clickDelay` keeps it.
+   */
+  readonly pointerType: PointerKind
 }
 
 export function updateOptions<T extends ViewOptions, TParentOptions extends ViewOptions = ViewOptions>(
