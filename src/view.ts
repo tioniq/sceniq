@@ -428,7 +428,7 @@ export class View extends LiveObject {
 
   /**
    * Forgets a press in progress, keeping the hover: `pressed` turns false and the release does not
-   * click. The scene calls it when a pan takes over a press (see {@link Scene.holdHover}).
+   * click. The scene calls it when a pan takes over a press (see `Scene.holdHover`).
    */
   cancelPress(): void {
     this._downAction = null

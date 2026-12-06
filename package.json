@@ -1,6 +1,6 @@
 {
   "name": "@tioniq/sceniq",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "A reactive, retained-mode 2D canvas library: scenes, surfaces, layers and views that redraw on demand when their eventiq variables change, with layout, level of detail, image loading, text and pointer input",
   "author": {
     "email": "timoniann@gmail.com",
