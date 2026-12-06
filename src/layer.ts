@@ -19,7 +19,25 @@ export interface LayerOptions {
    * variables, which mark the view changed).
    */
   readonly skipOffscreenLayout?: boolean
+  /**
+   * Whether the layer paints through an offscreen bitmap of its own, which the surface copies in and
+   * reuses while nothing in the layer changed:
+   *
+   * - `"auto"` (default): through its bitmap, except while it repaints frame after frame (a pan, a
+   *   zoom, an animation): then it paints straight into the surface, since a bitmap that changes every
+   *   frame is never reused and copying it costs a full-size image per frame. Its bitmap is painted
+   *   again on the next frame the surface redraws without it changing.
+   * - `"always"`: always through its bitmap. For a layer whose views erase or blend with what they are
+   *   drawn over (`globalCompositeOperation`, `clearRect`): into the surface those would act on the
+   *   layers below too.
+   * - `"never"`: straight into the surface, painting again every time the surface redraws, whichever
+   *   layer changed. For a cheap layer, it saves the copy on every frame.
+   */
+  readonly bitmap?: LayerBitmapMode
 }
+
+/** How a layer reaches its surface; see {@link LayerOptions.bitmap}. */
+export type LayerBitmapMode = "auto" | "always" | "never"
 
 /** Views this far beyond the screen, as a fraction of its larger side, are still laid out. */
 const OFFSCREEN_MARGIN = 0.25
@@ -60,7 +78,8 @@ type PaintComponent = {
 /**
  * An ordered list of views and drawables painted into one offscreen bitmap of a {@link Surface}.
  * The layer repaints completely when any component changed, a component's visibility changed, or the
- * camera moved; otherwise the surface reuses its last bitmap.
+ * camera moved; otherwise the surface reuses its last bitmap. While it repaints frame after frame it
+ * paints straight into the surface instead (see {@link LayerOptions.bitmap}).
  */
 export class Layer implements IDisposable {
   private readonly _canvas: Surface
@@ -77,6 +96,13 @@ export class Layer implements IDisposable {
   private _changed = true
   /** A component's order changed: the list is sorted again before it is next walked. */
   private _unsorted = false
+  private readonly _bitmapMode: LayerBitmapMode
+  /** The bitmap shows the layer as it is now; false after the layer painted straight into the surface. */
+  private _bitmapValid = false
+  /** Nothing is drawn in the bitmap: it needs no clearing, and the surface does not copy it in. */
+  private _bitmapBlank = true
+  /** The layer had to paint again the last time the surface drew it. */
+  private _repaintedLastTime = false
 
   constructor(
     canvas: Surface,
@@ -86,6 +112,7 @@ export class Layer implements IDisposable {
   ) {
     this._canvas = canvas
     this._skipOffscreenLayout = options?.skipOffscreenLayout ?? false
+    this._bitmapMode = options?.bitmap ?? "auto"
   }
 
   get name(): string {
@@ -189,6 +216,7 @@ export class Layer implements IDisposable {
       component.subscriptions.dispose()
     }
     this._previousTransform = null
+    this._bitmapValid = false
     const canvas = this.context.canvas
     canvas.width = 0
     canvas.height = 0
@@ -210,43 +238,78 @@ export class Layer implements IDisposable {
     this._onInvalidate.dispatch()
   }
 
-  /** @internal Called by the surface each frame. */
-  draw(canvasDrawState: SurfaceDrawState): CanvasImageSource {
+  /**
+   * @internal Called by the surface each frame, in layer order: puts the layer into `target`, the
+   * surface's bitmap, by copying its own bitmap in or by painting straight into it.
+   */
+  draw(canvasDrawState: SurfaceDrawState, target: CanvasRenderingContext2D): void {
     const startTime = performance.now()
     this._sortIfNeeded()
-    const drawables = this._components
     const layerDrawState: LayerDrawState = {
       layer: this,
       time: 0,
       checkTime: 0,
       type: "draw",
-      totalComponents: drawables.length,
+      totalComponents: this._components.length,
       drewComponents: 0,
     }
     canvasDrawState.layerDrawStates.push(layerDrawState)
     const context = this.context
     const currentTransform = context.getTransform().translate()
-    // Nothing changed, the camera did not move and fonts did not load: the layer is not even laid out.
-    if (
-      !this._changed &&
-      this._previousTransform != null &&
-      isTransformsEqual(this._previousTransform, currentTransform) &&
-      this._paintedEpoch === layoutEpoch()
-    ) {
-      layerDrawState.type = "skip"
-      layerDrawState.time = layerDrawState.checkTime = performance.now() - startTime
-      return context.canvas
-    }
-    this._changed = false
     beginPaint()
     try {
-      return this._layoutAndPaint(layerDrawState, currentTransform, startTime)
+      // Nothing changed, the camera did not move and fonts did not load: the layer is not even laid out.
+      const unchanged =
+        !this._changed &&
+        this._previousTransform != null &&
+        isTransformsEqual(this._previousTransform, currentTransform) &&
+        this._paintedEpoch === layoutEpoch()
+      let repaint = false
+      if (!unchanged) {
+        this._changed = false
+        repaint = this._layout(currentTransform)
+      }
+      layerDrawState.checkTime = performance.now() - startTime
+      const repaintedLastTime = this._repaintedLastTime
+      this._repaintedLastTime = repaint
+      if (repaint) {
+        this._paintedEpoch = layoutEpoch()
+      }
+      const mode = this._bitmapMode
+      if (mode === "never" || (mode === "auto" && repaint && repaintedLastTime)) {
+        // Painting the bitmap only to copy it once costs a full-size image: paint where it ends up.
+        this._bitmapValid = false
+        target.save()
+        target.setTransform(context.getTransform())
+        try {
+          layerDrawState.drewComponents = this._paint(target)
+        } finally {
+          target.restore()
+        }
+      } else {
+        if (repaint || !this._bitmapValid) {
+          if (!this._bitmapBlank) {
+            clearCanvas(context)
+          }
+          const drew = this._paint(context)
+          layerDrawState.drewComponents = drew
+          this._bitmapBlank = drew === 0
+          this._bitmapValid = true
+        } else {
+          layerDrawState.type = "skip"
+        }
+        if (!this._bitmapBlank) {
+          target.drawImage(context.canvas, 0, 0)
+        }
+      }
     } finally {
       endPaint()
     }
+    layerDrawState.time = performance.now() - startTime
   }
 
-  private _layoutAndPaint(layerDrawState: LayerDrawState, currentTransform: DOMMatrix, startTime: number): CanvasImageSource {
+  /** Lays the components out; returns whether the layer has to paint again. */
+  private _layout(currentTransform: DOMMatrix): boolean {
     const context = this.context
     const drawables = this._components
     const layoutContext = LayoutContext.create(context)
@@ -326,18 +389,24 @@ export class Layer implements IDisposable {
         this._paintedEpoch !== layoutEpoch()
     }
     this._previousTransform = currentTransform
-    if (!shouldDraw) {
-      layerDrawState.type = "skip"
-      layerDrawState.time = layerDrawState.checkTime = performance.now() - startTime
-      return context.canvas
+    return shouldDraw
+  }
+
+  /**
+   * Paints the components laid out last into `context`, which has the layer's transform; returns how
+   * many drew.
+   */
+  private _paint(context: CanvasRenderingContext2D): number {
+    const drawables = this._components
+    const shouldDrawContext: ShouldDrawContext = {
+      context: this.context,
+      visibleBounds: LayoutContext.create(this.context).screenBounds,
     }
-    this._paintedEpoch = layoutEpoch()
     let drewCount = 0
     // Every view puts the transform back after itself, but each translate-and-back rounds in the
     // canvas's single-precision transform; over the frames of an animation that adds up to a visible
     // drift (pictures no longer pixel-aligned). The frame starts and ends on the same transform.
     const frameTransform = context.getTransform()
-    clearCanvas(context)
     for (let i = 0; i < drawables.length; i++) {
       const component = drawables[i]
       component.dirty = false
@@ -350,6 +419,7 @@ export class Layer implements IDisposable {
           }
           component.drewLastFrame = true
           component.drawable.draw(context, state)
+          drewCount++
           continue
         }
         if (!this._canDraw(component.drawable, shouldDrawContext)) {
@@ -367,9 +437,7 @@ export class Layer implements IDisposable {
       }
     }
     context.setTransform(frameTransform)
-    layerDrawState.time = performance.now() - startTime
-    layerDrawState.drewComponents = drewCount
-    return context.canvas
+    return drewCount
   }
 
   private _sortIfNeeded(): void {

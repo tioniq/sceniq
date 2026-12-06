@@ -150,9 +150,15 @@ Scene        owns the <canvas>: size, device pixel ratio, pointer and keyboard i
   pixel ratio, turns pointer and keyboard events into input for its views, and composites its surfaces.
 - A **`Surface`** (`scene.createSurface({ order, rect })`) covers the whole scene or a rectangle of it. It has
   a `Camera`. A minimap or a fixed overlay is a second surface.
-- A **`Layer`** (`surface.createLayer(order, { attachCamera, skipOffscreenLayout })`) holds views. A layer
-  with `attachCamera: false` stays fixed to the screen and its units are CSS pixels: use it for axes, legends,
-  tooltips and HUDs.
+- A **`Layer`** (`surface.createLayer(order, { attachCamera, skipOffscreenLayout, bitmap })`) holds views. A
+  layer with `attachCamera: false` stays fixed to the screen and its units are CSS pixels: use it for axes,
+  legends, tooltips and HUDs.
+- A layer keeps its picture in a bitmap of its own and the surface copies it in, so a layer that did not
+  change costs one image copy. While a layer repaints frame after frame (every camera layer during a pan or a
+  zoom, a layer with an animation) that bitmap is never reused, so it paints straight into the surface
+  instead, and a layer that drew nothing is not copied at all. `bitmap: "always"` keeps a layer in its bitmap
+  (for views that erase or blend with what lies below them); `bitmap: "never"` paints a cheap layer straight
+  into the surface every time.
 
 ### Views and variables
 
@@ -438,7 +444,9 @@ leaves nothing behind: the first scene and everything bound in it are disposed. 
 - **Memory per layer.** Every surface and every layer is a full-size offscreen bitmap: at 4K with a device
   pixel ratio of 2, each one is about 33 MB. Use few layers, and split them by how often they change.
 - **Whole-layer repaints.** A change repaints its whole layer; there are no dirty rectangles. Put things that
-  change often (hover highlights, animations) in their own layer, away from large static content.
+  change often (hover highlights, animations) in their own layer, away from large static content. A layer
+  that painted straight into the surface during a pan paints into its bitmap once more on the next frame
+  the surface redraws.
 - **Linear hit testing of views.** Pointer input walks a layer's views from the top; only `ShapeBatch` items
   have a spatial index. Thousands of hittable views per layer are fine, hundreds of thousands are not.
 - **2D canvas only.** No WebGL, no workers, no `OffscreenCanvas` rendering, and no server-side rendering.
@@ -464,7 +472,7 @@ npm run typecheck        # the sources, the tests and the demos
 npm run test:smoke       # build, then import the built package in a browser-like and a plain Node environment
 npm run check:package    # build, then publint and arethetypeswrong (ESM, CommonJS and every subpath)
 npm run size             # build, then the gzip size of typical imports, against budgets
-npm run bench            # ShapeBatch against one view per tile, in Chromium (needs Playwright)
+npm run bench            # ShapeBatch against one view per tile, and a pan over six layers, in Chromium (needs Playwright)
 ```
 
 ## License

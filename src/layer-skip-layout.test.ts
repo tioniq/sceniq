@@ -50,6 +50,7 @@ function fakeContext() {
     restore: () => {},
     clearRect: () => {},
     translate: () => {},
+    drawImage: () => {},
   }
   return {
     context: context as unknown as CanvasRenderingContext2D,
@@ -82,6 +83,9 @@ class Box extends View {
 const drawState = (): SurfaceDrawState =>
   ({ surface: {} as Surface, scene: {}, time: 0, type: "draw", layerDrawStates: [] }) as unknown as SurfaceDrawState
 
+/** The surface's bitmap the layer is drawn into. */
+const target = fakeContext().context
+
 let restoreGlobals: () => void = () => {}
 
 beforeAll(() => {
@@ -113,7 +117,7 @@ function setup(skipOffscreenLayout = true) {
   const far = new Box(farLocation)
   layer.addComponent(near)
   layer.addComponent(far)
-  const draw = () => layer.draw(drawState())
+  const draw = () => layer.draw(drawState(), target)
   return { fake, layer, near, far, farLocation, draw }
 }
 
@@ -195,7 +199,7 @@ describe("Layer with skipOffscreenLayout", () => {
     const layer = new Layer({} as Surface, fake.context, "test", { skipOffscreenLayout: true })
     const child = new Box(new Vary(new Point(5000, 0)))
     layer.addComponent(new Layout({ children: [child] }))
-    const draw = () => layer.draw(drawState())
+    const draw = () => layer.draw(drawState(), target)
     draw()
     draw()
     expect(child.layouts).toBe(1)
@@ -223,10 +227,10 @@ describe("Layer with skipOffscreenLayout, changes around a frame", () => {
     const mover = new Mover(new Vary(new Point(0, 0)))
     layer.addComponent(mover, 1)
     layer.addComponent(far, 2)
-    layer.draw(drawState())
+    layer.draw(drawState(), target)
     expect(far.layouts).toBe(1)
     fake.look(10, 0)
-    layer.draw(drawState())
+    layer.draw(drawState(), target)
     expect(far.layouts).toBe(2)
   })
 

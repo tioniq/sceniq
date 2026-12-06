@@ -4,6 +4,7 @@
 //   npm run bench                       50k and 200k tiles as a batch, 50k as views
 //   npm run bench -- 50000 batch        one case
 //   npm run bench -- 50000 batch 0      one case, with the zoomed-out bitmap cache off
+//   npm run bench -- 2000 layers        2,000 marks over six layers: pan frames, one-mark changes
 //
 // Needs Playwright like the screenshots (see example/screenshots.mjs): set PLAYWRIGHT_MODULE.
 import { join } from "node:path"
@@ -31,6 +32,7 @@ const cases = args.length >= 2 ? [{ n: Number(args[0]), mode: args[1], cacheBelo
   { n: 50_000, mode: "batch" },
   { n: 200_000, mode: "batch" },
   { n: 50_000, mode: "views" },
+  { n: 2_000, mode: "layers" },
 ]
 
 const { chromium } = await loadPlaywright()
@@ -52,6 +54,16 @@ try {
       if (process.env.DEBUG) console.log(usage)
       // Typed arrays keep their bytes outside the JS heap, in backing stores: count both.
       return usage.usedSize + (usage.backingStorageSize ?? 0)
+    }
+    if (mode === "layers") {
+      const buildMs = await page.evaluate(n => window.__bench.buildLayers(n), n)
+      const { pan, change } = await page.evaluate(() => window.__bench.layerFrames())
+      console.log(
+        `${n.toLocaleString("en")} marks over 6 layers: build ${buildMs.toFixed(0)} ms; ` +
+          `pan frame ${pan.median.toFixed(1)} ms (p95 ${pan.p95.toFixed(1)}); one mark changed ${change.median.toFixed(1)} ms (p95 ${change.p95.toFixed(1)})`,
+      )
+      await page.close()
+      continue
     }
     const before = await heap()
     const buildMs = await page.evaluate(([n, mode, cacheBelow]) => window.__bench.build(n, mode, cacheBelow), [n, mode, cacheBelow])

@@ -10,7 +10,7 @@ export {
 } from "./scene"
 export { FrameStatsMonitor, type FrameStats, type FrameStatsOptions } from "./diagnostics/frame-stats"
 export { Surface, type SurfaceOptions, type CreateLayerOptions } from "./surface"
-export { Layer, type LayerOptions } from "./layer"
+export { Layer, type LayerBitmapMode, type LayerOptions } from "./layer"
 export { relayoutAllViews } from "./layout-epoch"
 export { FrameScheduler, defaultScheduler, type FrameSchedulerOptions } from "./update/scheduler"
 export { TimeSlicedQueue, type TimeSlicedQueueOptions } from "./update/time-sliced-queue"

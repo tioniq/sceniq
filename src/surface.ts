@@ -183,7 +183,10 @@ export class Surface implements IDisposable {
       throw new Error("Canvas 2D context is not available")
     }
     const layerName = options?.name || `Layer${this._layers.length}`
-    const layer = new Layer(this, context, layerName, { skipOffscreenLayout: options?.skipOffscreenLayout })
+    const layer = new Layer(this, context, layerName, {
+      skipOffscreenLayout: options?.skipOffscreenLayout,
+      bitmap: options?.bitmap,
+    })
     shareZoomLevels(canvas, this._zoomLevels)
     const layerData: LayerData = {
       layer: layer,
@@ -271,8 +274,7 @@ export class Surface implements IDisposable {
     clearCanvas(context)
     const layers: LayerData[] = this._layers
     for (let i = 0; i < layers.length; i++) {
-      const layer = layers[i]
-      context.drawImage(layer.layer.draw(drawState), 0, 0)
+      layers[i].layer.draw(drawState, context)
     }
     this._onDraw.dispatch()
     drawState.time = performance.now() - startTime
