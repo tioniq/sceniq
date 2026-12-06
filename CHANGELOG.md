@@ -5,6 +5,15 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.2] - 2026-12-06
+
+### Fixed
+
+- **Animations show in the frame that computed them.** Scenes drew in `FrameScheduler.onUpdate` and, having
+  subscribed first, before the `animate` / `tween` / `chase` / glide steps of the same frame, so every step
+  appeared one frame late. Scenes now draw in a new last phase, `scheduler.onDraw`, after `scheduleUpdate`
+  actions and `onUpdate`. Stepping through `scheduleUpdate(action)` as a workaround is no longer needed.
+
 ## [0.2.1] - 2026-12-06
 
 ### Added
@@ -144,6 +153,7 @@ The first release.
 - **Entry points.** `@tioniq/sceniq`, `@tioniq/sceniq/svg` (SVG parsing and drawing) and
   `@tioniq/sceniq/react` (`useScene`, `<SceneCanvas>`); ESM and CommonJS with types, tree-shakeable.
 
+[0.2.2]: https://github.com/tioniq/sceniq/releases/tag/v0.2.2
 [0.2.1]: https://github.com/tioniq/sceniq/releases/tag/v0.2.1
 [0.2.0]: https://github.com/tioniq/sceniq/releases/tag/v0.2.0
 [0.1.3]: https://github.com/tioniq/sceniq/releases/tag/v0.1.3
