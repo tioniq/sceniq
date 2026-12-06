@@ -18,6 +18,7 @@ export interface ZoomData {
   anchor?: Point
 }
 
+// biome-ignore lint/suspicious/noConfusingVoidType: an interceptor that returns nothing leaves the zoom as it is; `undefined` would reject functions typed as returning `void`
 export type ZoomInterceptor = (data: ZoomData, currentZoom: number) => ZoomData | void | "ignore"
 
 /**

@@ -68,14 +68,14 @@ export {
 } from "./view"
 export { Drawable, DrawableContent, type ShouldDrawContext } from "./drawable"
 export { TextView, type TextViewOptions, type TextAlignment, type TextDirection } from "./drawables/text/text"
-export {
-  type TextFont,
-  type TextFontOptions,
-  type FontStyle,
-  type FontWeight,
-  type FontSize,
-  type FontLineHeight,
-  type FontFamily,
+export type {
+  TextFont,
+  TextFontOptions,
+  FontStyle,
+  FontWeight,
+  FontSize,
+  FontLineHeight,
+  FontFamily,
 } from "./drawables/text/font"
 export {
   wrapText,

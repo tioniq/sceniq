@@ -86,7 +86,7 @@ export class CachedView extends View {
     return this._cache
   }
 
-  protected doGetDrawBounds(measuredBox: ViewBox): RectBounds {
+  protected doGetDrawBounds(_measuredBox: ViewBox): RectBounds {
     if (!this._cacheBounds) {
       this._cacheBounds = this._measureChild()
     }
@@ -177,7 +177,12 @@ export class CachedView extends View {
       width = Math.max(1, Math.ceil(bounds.width * effective - 1e-6))
       height = Math.max(1, Math.ceil(bounds.height * effective - 1e-6))
     } else {
-      const size = this._cacheSize!(this._child)
+      const cacheSize = this._cacheSize
+      if (cacheSize === null) {
+        // A zero scale comes only with a fixed cache size.
+        return
+      }
+      const size = cacheSize(this._child)
       width = Math.max(1, Math.round(size.width))
       height = Math.max(1, Math.round(size.height))
     }

@@ -250,7 +250,7 @@ export class TextView extends View {
     context.textAlign = previousAlign
   }
 
-  protected hitTest(context: HitTestContext): boolean {
+  protected hitTest(_context: HitTestContext): boolean {
     return false
   }
 }

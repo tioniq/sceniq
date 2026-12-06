@@ -12,6 +12,7 @@ import {
 import { Scene, type SceneOptions } from "../scene"
 
 /** What a setup callback may return: a cleanup function, a disposable, or nothing. */
+// biome-ignore lint/suspicious/noConfusingVoidType: as in React's EffectCallback, `void` lets a setup that returns nothing (or another void call) pass; `undefined` would reject it
 export type SceneSetupResult = void | (() => void) | { dispose(): void }
 
 /**

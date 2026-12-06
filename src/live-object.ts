@@ -19,6 +19,13 @@ import {
 } from "@tioniq/eventiq"
 
 /**
+ * What {@link LiveObject.handleSubscribed} may return: something to dispose when the object stops
+ * being live, or nothing.
+ */
+// biome-ignore lint/suspicious/noConfusingVoidType: an override that returns nothing is inferred as `void`, which `undefined` would reject
+export type SubscribedResult = CanBeDisposable | null | undefined | void
+
+/**
  * An object whose properties are eventiq variables and which raises {@link onChanged} when any of
  * them changes. It subscribes to its variables only while someone subscribes to `onChanged`, and
  * drops those subscriptions when the last subscriber leaves: a view in a layer is live, a view taken
@@ -73,7 +80,7 @@ export class LiveObject {
     this._onChanged.dispatch()
   }
 
-  protected handleSubscribed(): CanBeDisposable | null | undefined | void {}
+  protected handleSubscribed(): SubscribedResult {}
 
   protected handleUnsubscribed(): void {}
 
@@ -92,13 +99,7 @@ export class LiveObject {
     },
   >(value: T, useEqualsMethodOrProvideEqualityComparer?: true | EqualityComparer<T>): Vary<T>
 
-  protected createVar<
-    T extends
-      | {
-          equals(other: T): boolean
-        }
-      | any,
-  >(value: T, equalityComparer?: EqualityComparer<T> | true): Vary<T> {
+  protected createVar<T>(value: T, equalityComparer?: EqualityComparer<T> | true): Vary<T> {
     const comparer: EqualityComparer<T> | undefined =
       equalityComparer === true ? (equalsMethodEqualityComparer as EqualityComparer<T>) : equalityComparer
     const vary = new Vary<T>(value, comparer)
@@ -119,13 +120,7 @@ export class LiveObject {
     },
   >(value: VarOrVal<T>, useEqualsMethodOrProvideEqualityComparer?: true | EqualityComparer<T>): IVary<T>
 
-  protected createVary<
-    T extends
-      | {
-          equals(other: T): boolean
-        }
-      | any,
-  >(value: VarOrVal<T>, equalityComparer?: EqualityComparer<T> | true): IVary<T> {
+  protected createVary<T>(value: VarOrVal<T>, equalityComparer?: EqualityComparer<T> | true): IVary<T> {
     const comparer: EqualityComparer<T> | undefined =
       equalityComparer === true ? (equalsMethodEqualityComparer as EqualityComparer<T>) : equalityComparer
     if (isVariableOf<T>(value)) {

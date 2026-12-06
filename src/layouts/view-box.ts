@@ -171,7 +171,7 @@ export class ViewBox {
     maxWidth?: number
     maxHeight?: number
   }): ViewBox {
-    return this.fromOptional(box.width, box.height, box.minWidth, box.minHeight, box.maxWidth, box.maxHeight)
+    return ViewBox.fromOptional(box.width, box.height, box.minWidth, box.minHeight, box.maxWidth, box.maxHeight)
   }
 
   static fromOptional(

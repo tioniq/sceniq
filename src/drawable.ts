@@ -17,11 +17,11 @@ export abstract class Drawable {
     return this._onChanged
   }
 
-  canDraw(context: ShouldDrawContext): boolean {
+  canDraw(_context: ShouldDrawContext): boolean {
     return true
   }
 
-  getVisibleBounds(context: CanvasRenderingContext2D): RectBounds | null {
+  getVisibleBounds(_context: CanvasRenderingContext2D): RectBounds | null {
     return null
   }
 
@@ -36,7 +36,7 @@ export abstract class Drawable {
     return new BlurredDrawable(this, radius)
   }
 
-  handleMouseAction(action: PointerActionEvent) {
+  handleMouseAction(_action: PointerActionEvent) {
     return false
   }
 
@@ -88,7 +88,11 @@ class CanvasDrawable extends Drawable {
 
 function createCache(original: Drawable, sizeParam?: Size): Drawable {
   const canvas = createCanvasElement()
-  const context = canvas.getContext("2d")!
+  const context = canvas.getContext("2d")
+  if (!context) {
+    console.error("Cannot cache drawable without a 2D canvas context")
+    return original
+  }
   if (sizeParam) {
     canvas.width = sizeParam.width
     canvas.height = sizeParam.height

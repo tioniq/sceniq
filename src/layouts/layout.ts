@@ -56,7 +56,7 @@ export class Layout extends View {
 
   constructor(options?: LayoutOptions) {
     super(
-      updateOptions(options, opts => ({
+      updateOptions(options, _opts => ({
         // hittable: opts.hittable ?? false
       }))
     )
@@ -394,7 +394,7 @@ export class Layout extends View {
     return super.handleMouseAction(parentAction, state)
   }
 
-  protected hitTest(context: HitTestContext): boolean {
+  protected hitTest(_context: HitTestContext): boolean {
     return this._clickable.value
   }
 }

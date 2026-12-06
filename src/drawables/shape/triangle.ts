@@ -30,7 +30,7 @@ export class TriangleView extends View {
     super(options)
     this._fillColor = this.createVary(
       isVariableOf<string | Color | null>(options.fillColor)
-        ? options.fillColor!.map(value => (value instanceof Color ? value.toHexString() : value))
+        ? options.fillColor.map(value => (value instanceof Color ? value.toHexString() : value))
         : options.fillColor instanceof Color
           ? options.fillColor.toHexString()
           : (options.fillColor ?? null)
@@ -38,7 +38,7 @@ export class TriangleView extends View {
     this._direction = options.direction || "down"
     this._strokeColor = this.createVary(
       isVariableOf<string | Color | null>(options.strokeColor)
-        ? options.strokeColor!.map(value => (value instanceof Color ? value.toHexString() : value))
+        ? options.strokeColor.map(value => (value instanceof Color ? value.toHexString() : value))
         : options.strokeColor instanceof Color
           ? options.strokeColor.toHexString()
           : (options.strokeColor ?? null)

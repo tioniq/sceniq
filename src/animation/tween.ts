@@ -130,7 +130,7 @@ export function lerpPoint(from: Point, to: Point, progress: number): Point {
 
 /** Linear interpolation of colours, channel by channel, alpha included. Progress outside 0 to 1 is clamped. */
 export function lerpColor(from: Color, to: Color, progress: number): Color {
-  const p = progress < 0 ? 0 : progress > 1 ? 1 : progress
+  const p = progress < 0 ? 0 : Math.min(progress, 1)
   return new Color(
     Math.round(lerpNumber(from.r, to.r, p)),
     Math.round(lerpNumber(from.g, to.g, p)),

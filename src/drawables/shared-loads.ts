@@ -41,19 +41,20 @@ export class SharedLoads<T> {
     let entry = this._pending.get(key)
     if (!entry) {
       const controller = new AbortController()
-      const created: PendingLoad<T> = {
+      const waiters: Omit<PendingLoad<T>, "promise"> = {
         controller,
         waiting: 0,
         priorities: [],
         urgent: 0,
-        promise: null!,
       }
-      const loadPriority = priority ? () => (created.urgent > 0 ? -Infinity : lowest(created.priorities)) : null
-      created.promise = start(controller.signal, loadPriority).finally(() => {
+      const loadPriority = priority ? () => (waiters.urgent > 0 ? -Infinity : lowest(waiters.priorities)) : null
+      const promise = start(controller.signal, loadPriority).finally(() => {
         if (this._pending.get(key) === created) {
           this._pending.delete(key)
         }
       })
+      // The same object as `waiters`, now with its promise, so loadPriority follows its callers.
+      const created: PendingLoad<T> = Object.assign(waiters, { promise })
       // Every caller handles the outcome itself; this keeps a load all of them have left from
       // surfacing as an unhandled rejection.
       created.promise.catch(() => {})
@@ -88,9 +89,9 @@ export class SharedLoads<T> {
           if (this._pending.get(key) === pending) {
             this._pending.delete(key)
           }
-          pending.controller.abort(signal!.reason)
+          pending.controller.abort(signal?.reason)
         }
-        reject(signal!.reason)
+        reject(signal?.reason)
       }
       signal?.addEventListener("abort", onAbort, { once: true })
       pending.promise.then(

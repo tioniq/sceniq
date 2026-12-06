@@ -25,7 +25,7 @@ export class LineView extends View {
     super(options)
     this._color = this.createVary(
       isVariableOf<string | Color | null>(options.color)
-        ? options.color!.map(v => (v instanceof Color ? v.toHexString() : v))
+        ? options.color.map(v => (v instanceof Color ? v.toHexString() : v))
         : options.color instanceof Color
           ? options.color.toHexString()
           : (options.color ?? null)
@@ -76,11 +76,11 @@ export class LineView extends View {
     this._cap.value = value
   }
 
-  protected override doGetDrawBounds(measuredBox: ViewBox): RectBounds {
+  protected override doGetDrawBounds(_measuredBox: ViewBox): RectBounds {
     return RectBounds.fromTwoPoints(this._from.value, this._to.value).withPadding(this._width.value / 2)
   }
 
-  protected override doDraw(context: CanvasRenderingContext2D, state: DrawState): void {
+  protected override doDraw(context: CanvasRenderingContext2D, _state: DrawState): void {
     const color = this._color.value
     const width = this._width.value
     const cap = this._cap.value

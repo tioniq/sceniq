@@ -3,11 +3,12 @@ import { Size, type SizeLike } from "../geo/size"
 import { FuncVar, generalEqualityComparer, isVariableOf, type IVary, type Var, type VarOrVal, Vary } from "@tioniq/eventiq"
 import type { ViewBox } from "../layouts/view-box"
 import { RectBounds } from "../graphics/rect-bounds"
-import { AbortDisposable, addEventListener, type CanBeDisposable, DisposableStore, type Disposiq, emptyDisposable } from "@tioniq/disposiq"
+import { AbortDisposable, addEventListener, DisposableStore, type Disposiq, emptyDisposable } from "@tioniq/disposiq"
 import { type RectRadius, type RectRadiusCorners, getRadius } from "./rect/rounded-rectangle"
 import { type ImageSource, isImageSource } from "./image-source"
 import { acquireImageLoadSlot } from "./image-load-queue"
 import { SharedLoads } from "./shared-loads"
+import type { SubscribedResult } from "../live-object"
 
 export type ImageFallbacks = (string | null)[]
 
@@ -89,7 +90,7 @@ export class ImageView extends View {
     this.registerVar(this._image)
   }
 
-  protected override handleSubscribed(): CanBeDisposable | void | undefined | null {
+  protected override handleSubscribed(): SubscribedResult {
     return this._imageVar.subscribeDisposable(image => {
       if (isDrawableImage(image)) {
         return this._showElement(image)
@@ -154,7 +155,7 @@ export class ImageView extends View {
         if (disposable.disposed) {
           return
         }
-        console.warn("Failed to load image " + url, error)
+        console.warn(`Failed to load image ${url}`, error)
         this._imageLoadFailedCallback?.(error)
       })
     return disposable
@@ -174,7 +175,7 @@ export class ImageView extends View {
         if (disposable.disposed) {
           return
         }
-        console.warn("Failed to load image " + source.key, error)
+        console.warn(`Failed to load image ${source.key}`, error)
         this._imageLoadFailedCallback?.(error)
       })
     return disposable
@@ -509,7 +510,7 @@ async function loadImageSourceAsync(
       attempt = await decodeFirst(await source.urls(), maxSize, loadSignal, loadPriority, fetchBlob, shouldRefresh)
     }
     if (!attempt.bitmap) {
-      throw attempt.error ?? new Error("No image for " + source.key)
+      throw attempt.error ?? new Error(`No image for ${source.key}`)
     }
     imageBitmapCache.set(key, new WeakRef(attempt.bitmap))
     return attempt.bitmap

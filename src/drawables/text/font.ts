@@ -217,11 +217,13 @@ export class TextFontImpl extends LiveObject implements TextFont {
   }
 
   get value(): string {
-    if (this._dirty) {
-      this._font = this._buildFont()
+    let font = this._font
+    if (this._dirty || font === undefined) {
+      font = this._buildFont()
+      this._font = font
       this._dirty = false
     }
-    return this._font!
+    return font
   }
 
   // https://developer.mozilla.org/en-US/docs/Web/CSS/font-family#formal_syntax
@@ -229,19 +231,19 @@ export class TextFontImpl extends LiveObject implements TextFont {
     let result = ""
     const style = this._style.value
     if (style) {
-      result += style + " "
+      result += `${style} `
     }
     const variantCaps = this._variantCaps.value
     if (variantCaps) {
-      result += variantCaps + " "
+      result += `${variantCaps} `
     }
     const weight = this._weight.value
     if (weight) {
-      result += weight + " "
+      result += `${weight} `
     }
     const size = this._size.value
     if (size != undefined) {
-      result += (typeof size === "number" ? `${size}px` : size) + " "
+      result += `${typeof size === "number" ? `${size}px` : size} `
     } else {
       // It is required to have a font-size
       result += "16px "

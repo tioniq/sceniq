@@ -282,7 +282,7 @@ export class Layer implements IDisposable {
           componentState = null
           this._reportError(error)
         }
-        const shouldDrawComponent = componentState != null && componentState.visibleInScreen
+        const shouldDrawComponent = componentState?.visibleInScreen === true
         component.state = componentState
         component.skipped = false
         if (layoutArea) {
@@ -525,15 +525,18 @@ function stateExtent(state: DrawState): RectBounds | null {
   if (!children || children.length === 0) {
     extent = state.localBounds.shift(state.globalOffset)
   } else {
-    let union: RectBounds | null = null
-    for (let i = 0; i < children.length; i++) {
+    let union = stateExtent(children[0])
+    if (union == null) {
+      return null
+    }
+    for (let i = 1; i < children.length; i++) {
       const child = stateExtent(children[i])
       if (child == null) {
         return null
       }
-      union = union ? union.union(child) : child
+      union = union.union(child)
     }
-    extent = union!
+    extent = union
   }
   return Number.isFinite(extent.x) &&
     Number.isFinite(extent.y) &&

@@ -40,7 +40,7 @@ export function acquireImageLoadSlot(priority: () => number, signal?: AbortSigna
       if (index >= 0) {
         waiting.splice(index, 1)
       }
-      reject(signal!.reason)
+      reject(signal?.reason)
     }
     const entry: WaitingLoad = {
       priority,

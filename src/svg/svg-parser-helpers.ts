@@ -81,7 +81,7 @@ export function parseLength(s: string): number | null {
     return null
   }
   const n = parseFloat(s)
-  return isNaN(n) ? null : n
+  return Number.isNaN(n) ? null : n
 }
 
 function getNum(el: Element, attr: string, fallback = 0): number {
@@ -141,7 +141,7 @@ export function readStyle(el: Element): SvgStyleAttrs {
       .trim()
       .split(/[\s,]+/)
       .map(Number)
-      .filter(n => !isNaN(n))
+      .filter(n => !Number.isNaN(n))
   }
   const strokeDashoffset = el.getAttribute("stroke-dashoffset")
   if (strokeDashoffset !== null) {

@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest"
 import { SharedLoads } from "./shared-loads"
 
+/** The value of the priority a load was started with; fails the test when it got none. */
+function priorityOf(priority: (() => number) | null): number {
+  if (!priority) {
+    throw new Error("The load was started with no priority")
+  }
+  return priority()
+}
+
 /** A load that finishes when told to and records whether it was aborted. */
 function controllable() {
   let resolve!: (value: string) => void
@@ -103,13 +111,13 @@ describe("SharedLoads", () => {
     }
     const far = new AbortController()
     loads.load("k", far.signal, () => 5, start).catch(() => {})
-    expect(loadPriority!()).toBe(5)
+    expect(priorityOf(loadPriority)).toBe(5)
     loads.load("k", undefined, () => 1, start)
-    expect(loadPriority!()).toBe(1)
+    expect(priorityOf(loadPriority)).toBe(1)
     loads.load("k", new AbortController().signal, () => 3, start)
-    expect(loadPriority!()).toBe(1)
+    expect(priorityOf(loadPriority)).toBe(1)
     far.abort(new Error("gone"))
-    expect(loadPriority!()).toBe(1)
+    expect(priorityOf(loadPriority)).toBe(1)
   })
 
   it("forgets the priority of a caller that has left", async () => {
@@ -124,7 +132,7 @@ describe("SharedLoads", () => {
     loads.load("k", undefined, () => 7, start)
     near.abort(new Error("gone"))
     await expect(a).rejects.toThrow("gone")
-    expect(loadPriority!()).toBe(7)
+    expect(priorityOf(loadPriority)).toBe(7)
   })
 
   it("puts the load first once a caller that wants it at once joins", () => {
@@ -136,7 +144,7 @@ describe("SharedLoads", () => {
     }
     loads.load("k", undefined, () => 4, start)
     loads.load("k", undefined, null, start)
-    expect(loadPriority!()).toBe(-Infinity)
+    expect(priorityOf(loadPriority)).toBe(-Infinity)
   })
 
   it("starts at once, with no priority, for a first caller that has none", () => {

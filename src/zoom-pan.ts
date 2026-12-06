@@ -213,15 +213,15 @@ export function attachZoomPan(scene: Scene, surface: Surface, options?: ZoomPanO
   /** The pointer that pans; null when not dragging. */
   let dragPointer: number | null = null
   /** The two pointers of a pinch, at their positions at the previous step. */
-  let pinch: { a: number; b: number; positions: Map<number, Point> } | null = null
+  let pinch: { a: number; b: number; positionA: Point; positionB: Point } | null = null
 
   const startPinch = () => {
     const active = observer.activePointers
     if (!pinchEnabled || active.size < 2) {
       return
     }
-    const [a, b] = Array.from(active.keys())
-    pinch = { a, b, positions: new Map([[a, active.get(a)!], [b, active.get(b)!]]) }
+    const [[a, positionA], [b, positionB]] = active
+    pinch = { a, b, positionA, positionB }
     dragPointer = null
   }
 
@@ -255,11 +255,15 @@ export function attachZoomPan(scene: Scene, surface: Surface, options?: ZoomPanO
         if (event.pointerId !== pinch.a && event.pointerId !== pinch.b) {
           return
         }
-        const fromA = pinch.positions.get(pinch.a)!
-        const fromB = pinch.positions.get(pinch.b)!
-        pinch.positions.set(event.pointerId, event.viewportPosition)
-        const toA = pinch.positions.get(pinch.a)!
-        const toB = pinch.positions.get(pinch.b)!
+        const fromA = pinch.positionA
+        const fromB = pinch.positionB
+        if (event.pointerId === pinch.a) {
+          pinch.positionA = event.viewportPosition
+        } else {
+          pinch.positionB = event.viewportPosition
+        }
+        const toA = pinch.positionA
+        const toB = pinch.positionB
         const step = pinchStep(fromA, fromB, toA, toB)
         if (step.scale !== 1) {
           camera.zoom(step.scale, camera.cssToWorld(step.anchor.subtract(surfaceOffset())))

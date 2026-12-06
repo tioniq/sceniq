@@ -71,7 +71,10 @@ export class RectBounds {
     if (typeof x === "object") {
       return this.contains(x.x, x.y)
     }
-    return x >= this.x && x <= this.right && y! >= this.y && y! <= this.bottom
+    if (y === undefined) {
+      return false
+    }
+    return x >= this.x && x <= this.right && y >= this.y && y <= this.bottom
   }
 
   intersects(other: RectBounds): boolean {
@@ -105,7 +108,8 @@ export class RectBounds {
     if (x instanceof Point) {
       return new RectBounds(this.x + x.x, this.y + x.y, this.width, this.height)
     }
-    return new RectBounds(this.x + x, this.y + y!, this.width, this.height)
+    // A missing y (outside the overloads) moves to NaN, as adding undefined did.
+    return new RectBounds(this.x + x, this.y + (y ?? Number.NaN), this.width, this.height)
   }
 
   scale(factor: number): RectBounds

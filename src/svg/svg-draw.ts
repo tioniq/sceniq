@@ -108,21 +108,20 @@ function strokeAndFillShape(
   dc: DrawContext
 ): void {
   const fillColor = resolveFill(style.fill, dc.customFill, dc.globalFill)
-  const hasFill = fillColor !== null && fillColor !== "none"
-  const hasStroke = !!style.stroke && style.stroke !== "none"
+  const stroke = style.stroke
 
   withOpacity(ctx, style.opacity, () => {
-    if (hasFill) {
+    if (fillColor !== null && fillColor !== "none") {
       const prevAlpha = ctx.globalAlpha
       if (style.fillOpacity !== null && style.fillOpacity !== undefined) {
         ctx.globalAlpha = prevAlpha * style.fillOpacity
       }
-      ctx.fillStyle = fillColor!
+      ctx.fillStyle = fillColor
       ctx.fill(path2d, style.fillRule ?? undefined)
       ctx.globalAlpha = prevAlpha
     }
 
-    if (hasStroke) {
+    if (stroke && stroke !== "none") {
       const prevAlpha = ctx.globalAlpha
       if (style.strokeOpacity !== null && style.strokeOpacity !== undefined) {
         ctx.globalAlpha = prevAlpha * style.strokeOpacity
@@ -130,7 +129,7 @@ function strokeAndFillShape(
       ctx.lineJoin = style.strokeLinejoin ?? dc.defaultLineJoin
       ctx.lineCap = style.strokeLinecap ?? dc.defaultLineCap
       ctx.lineWidth = style.strokeWidth ?? dc.defaultLineWidth
-      ctx.strokeStyle = style.stroke!
+      ctx.strokeStyle = stroke
       setDash(ctx, style)
       ctx.stroke(path2d)
       ctx.globalAlpha = prevAlpha

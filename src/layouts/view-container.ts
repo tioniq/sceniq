@@ -19,7 +19,7 @@ export class ViewContainer extends View {
     this.registerEvent(this._content.onChanged)
   }
 
-  override doGetDrawBounds(viewBox: ViewBox): RectBounds {
+  override doGetDrawBounds(_viewBox: ViewBox): RectBounds {
     if (this._content instanceof DrawableContent) {
       return RectBounds.fromSize(this._content.size ?? Size.zero)
     }
@@ -27,7 +27,7 @@ export class ViewContainer extends View {
     return (context && this._content.getVisibleBounds(context)) ?? RectBounds.zero
   }
 
-  protected doDraw(context: CanvasRenderingContext2D, state: DrawState) {
+  protected doDraw(context: CanvasRenderingContext2D, _state: DrawState) {
     this._content.draw(context)
   }
 }

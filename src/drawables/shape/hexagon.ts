@@ -28,14 +28,14 @@ export class HexagonView extends View {
     super(options)
     this._fillColor = this.createVary(
       isVariableOf<string | Color | null>(options.fillColor)
-        ? options.fillColor!.map(v => (v instanceof Color ? v.toHexString() : v))
+        ? options.fillColor.map(v => (v instanceof Color ? v.toHexString() : v))
         : options.fillColor instanceof Color
           ? options.fillColor.toHexString()
           : (options.fillColor ?? null)
     )
     this._strokeColor = this.createVary(
       isVariableOf<string | Color | null>(options.strokeColor)
-        ? options.strokeColor!.map(v => (v instanceof Color ? v.toHexString() : v))
+        ? options.strokeColor.map(v => (v instanceof Color ? v.toHexString() : v))
         : options.strokeColor instanceof Color
           ? options.strokeColor.toHexString()
           : (options.strokeColor ?? null)

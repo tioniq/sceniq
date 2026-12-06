@@ -42,13 +42,13 @@ export class ArrowView extends View {
     this._to.value = value
   }
 
-  protected doGetDrawBounds(viewBox: ViewBox): RectBounds {
+  protected doGetDrawBounds(_viewBox: ViewBox): RectBounds {
     const from = this._from.value
     const to = this._to.value
     return RectBounds.fromTwoPoints(from, to)
   }
 
-  protected override doDraw(context: CanvasRenderingContext2D, state: DrawState) {
+  protected override doDraw(context: CanvasRenderingContext2D, _state: DrawState) {
     const from = this._from.value
     const to = this._to.value
     const color = this._color.value

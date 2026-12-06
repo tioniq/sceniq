@@ -1,5 +1,5 @@
 import { createVar, EventDispatcher, type EventObserver, type Var, type Vary } from "@tioniq/eventiq"
-import { Point } from "../geo/point"
+import type { Point } from "../geo/point"
 import { RectBounds } from "../graphics/rect-bounds"
 import type { PointerActionEvent } from "../input/pointer-action-event"
 import { layoutEpoch } from "../layout-epoch"
@@ -342,7 +342,7 @@ export class ShapeBatch extends View {
 
   /** Adds an item and returns its index (a freed index when there is one). */
   add(record: ShapeRecord): number {
-    const index = this._freeList.length > 0 ? this._freeList.pop()! : this._allocate(1)
+    const index = this._freeList.pop() ?? this._allocate(1)
     this._write(index, record, true)
     this._grid.insert(index)
     this._liveCount++
@@ -547,10 +547,7 @@ export class ShapeBatch extends View {
   }
 
   protected override doGetDrawBounds(_measuredBox: ViewBox): RectBounds {
-    if (this._bounds === null) {
-      this._recomputeBounds()
-    }
-    return this._bounds!
+    return this._bounds ?? this._recomputeBounds()
   }
 
   /**
@@ -702,7 +699,7 @@ export class ShapeBatch extends View {
       const iw = ws[id]
       const ih = hs[id]
       if (x > maxX || y > maxY || x + iw < minX || y + ih < minY) continue
-      if (hideBelow > 0 && (iw > ih ? iw : ih) < hideBelow) continue
+      if (hideBelow > 0 && Math.max(iw, ih) < hideBelow) continue
       visible[count++] = id
     }
     stats.drawn = count
@@ -712,11 +709,13 @@ export class ShapeBatch extends View {
 
     const order = this._order(visible, count)
     this._drawShapes(context, order, count, scale)
-    if (this._drawDetail) {
-      stats.details = this._drawDetails(context, order, count, scale)
+    const drawDetail = this._drawDetail
+    if (drawDetail) {
+      stats.details = this._drawDetails(context, drawDetail, order, count, scale)
     }
-    if (s.labels) {
-      stats.labels = this._drawLabels(context, order, count, scale)
+    const labels = s.labels
+    if (labels) {
+      stats.labels = this._drawLabels(context, labels, order, count, scale)
     }
   }
 
@@ -764,7 +763,7 @@ export class ShapeBatch extends View {
           const id = order[i]
           const iw = ws[id]
           const ih = hs[id]
-          const size = iw > ih ? iw : ih
+          const size = Math.max(iw, ih)
           if (strokes[id] !== 0 && size >= strokeMin) anyStroke = true
           if (!pathOpen) {
             context.beginPath()
@@ -810,11 +809,16 @@ export class ShapeBatch extends View {
     }
   }
 
-  private _drawDetails(context: CanvasRenderingContext2D, order: Int32Array, count: number, scale: number): number {
+  private _drawDetails(
+    context: CanvasRenderingContext2D,
+    draw: NonNullable<ShapeBatchOptions["drawDetail"]>,
+    order: Int32Array,
+    count: number,
+    scale: number,
+  ): number {
     const s = this._store
     const min = this._detailAbove / scale
     const item = this._item
-    const draw = this._drawDetail!
     let drawn = 0
     for (let i = 0; i < count; i++) {
       const id = order[i]
@@ -833,9 +837,14 @@ export class ShapeBatch extends View {
     return drawn
   }
 
-  private _drawLabels(context: CanvasRenderingContext2D, order: Int32Array, count: number, scale: number): number {
+  private _drawLabels(
+    context: CanvasRenderingContext2D,
+    labels: ReadonlyArray<string | null>,
+    order: Int32Array,
+    count: number,
+    scale: number,
+  ): number {
     const s = this._store
-    const labels = s.labels!
     if (this._labelEpoch !== layoutEpoch()) {
       this._labelWidths.clear()
       this._labelEpoch = layoutEpoch()
@@ -1057,7 +1066,7 @@ export class ShapeBatch extends View {
     }
   }
 
-  private _recomputeBounds(): void {
+  private _recomputeBounds(): RectBounds {
     const s = this._store
     this._minX = this._minY = Infinity
     this._maxX = this._maxY = -Infinity
@@ -1065,6 +1074,8 @@ export class ShapeBatch extends View {
     for (let id = 0; id < this._count; id++) {
       if (s.flags[id] & FLAG_LIVE) this._growBounds(id)
     }
+    // _growBounds only ever replaces a non-null bounds with another, so this is never null here.
+    return this._bounds ?? RectBounds.zero
   }
 
   private _changed(): void {

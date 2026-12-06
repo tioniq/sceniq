@@ -72,7 +72,7 @@ export class Line {
       ((this.x1 * this.y2 - this.y1 * this.x2) * (line.y1 - line.y2) -
         (this.y1 - this.y2) * (line.x1 * line.y2 - line.y1 * line.x2)) /
       ((this.x1 - this.x2) * (line.y1 - line.y2) - (this.y1 - this.y2) * (line.x1 - line.x2))
-    if (isNaN(px) || isNaN(py)) {
+    if (Number.isNaN(px) || Number.isNaN(py)) {
       return null
     }
     return new Point(px, py)

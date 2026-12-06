@@ -35,7 +35,8 @@ export class SvgContainerView extends View {
     })
     this._defaultData = defaultData
     this._renderer = renderer
-    this._svgScale = this.createVar(params?.size == undefined ? 1 : params!.size! / defaultData.size)
+    const size = params?.size
+    this._svgScale = this.createVar(size == undefined ? 1 : size / defaultData.size)
     this._color = this.createVar(params?.color ?? null)
   }
 
@@ -47,7 +48,7 @@ export class SvgContainerView extends View {
     return RectBounds.fromSize(new Size(width, height))
   }
 
-  protected override doDraw(context: CanvasRenderingContext2D, state: DrawState): void {
+  protected override doDraw(context: CanvasRenderingContext2D, _state: DrawState): void {
     const scale = this._svgScale.value
     const color = this._color.value
 

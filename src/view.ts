@@ -4,9 +4,9 @@ import type { PointerActionEvent } from "./input/pointer-action-event"
 import { createVar, type EventObserver, EventSafeDispatcher, isVariableOf, type IVary, type Var, type VarOrVal, Vary } from "@tioniq/eventiq"
 import { RectBounds } from "./graphics/rect-bounds"
 import { ViewBox } from "./layouts/view-box"
-import { LayoutContext } from "./layouts/layout-context"
-import type { CanBeDisposable, DisposableLike } from "@tioniq/disposiq"
-import { LiveObject } from "./live-object"
+import type { LayoutContext } from "./layouts/layout-context"
+import type { DisposableLike } from "@tioniq/disposiq"
+import { LiveObject, type SubscribedResult } from "./live-object"
 import { isPainting } from "./paint-scope"
 
 export interface ViewOptions {
@@ -139,7 +139,7 @@ export class View extends LiveObject {
     this.registerVar(this._pressed)
   }
 
-  protected override handleSubscribed(): CanBeDisposable | void | undefined | null {
+  protected override handleSubscribed(): SubscribedResult {
     this._attached.value = true
     return this._onMounted?.()
   }
@@ -531,13 +531,13 @@ export class View extends LiveObject {
    * Draws the view's content in its own coordinates: `(0, 0)` is its top-left corner and
    * `state.localBounds.size` its size. Override this in a custom view.
    */
-  protected doDraw(context: CanvasRenderingContext2D, state: DrawState): void {}
+  protected doDraw(_context: CanvasRenderingContext2D, _state: DrawState): void {}
 
   /**
    * Whether a pointer inside the view's bounds hits it; `context.position` is relative to the view's
    * parent, like its location. Default true: the whole rectangle.
    */
-  protected hitTest(context: HitTestContext): boolean {
+  protected hitTest(_context: HitTestContext): boolean {
     return true
   }
 
@@ -545,7 +545,7 @@ export class View extends LiveObject {
    * How far outside its bounds, in its own units, a pointer may still reach {@link hitTest}: room for
    * a hit tolerance around thin shapes. Default 0.
    */
-  protected hitSlop(action: PointerActionEvent): number {
+  protected hitSlop(_action: PointerActionEvent): number {
     return 0
   }
 }
@@ -555,7 +555,7 @@ export class View extends LiveObject {
  * `(pivotX, pivotY)`.
  */
 function clampAlpha(value: number): number {
-  return value < 0 ? 0 : value > 1 ? 1 : value
+  return value < 0 ? 0 : Math.min(value, 1)
 }
 
 export function inverseRotateScale(point: Point, pivotX: number, pivotY: number, rotation: number, scale: number): Point {

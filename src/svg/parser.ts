@@ -268,7 +268,8 @@ class SvgDrawableContent extends DrawableContent {
 
 export function parseSvg(str: string): Svg {
   if (typeof globalThis.DOMParser === "undefined") {
-    return null!
+    // Outside a DOM there is nothing to parse with; the declared type does not admit this null.
+    return null as unknown as Svg
   }
   const rootElement = parseXml(str)
 

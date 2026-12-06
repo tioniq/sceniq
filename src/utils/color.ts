@@ -11,7 +11,7 @@ export function getAverageColor(
   try {
     data = context.getImageData(0, 0, width, height)
   } catch (e) {
-    console.error("Error: " + e)
+    console.error(`Error: ${e}`)
     return Color.black
   }
 

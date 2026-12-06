@@ -59,7 +59,8 @@ export class Point {
 
   shift(x: number | Point, y?: number): Point {
     if (typeof x === "number") {
-      return new Point(this.x + x, this.y + y!)
+      // A missing y (outside the overloads) moves to NaN, as adding undefined did.
+      return new Point(this.x + x, this.y + (y ?? Number.NaN))
     }
     return new Point(this.x + x.x, this.y + x.y)
   }

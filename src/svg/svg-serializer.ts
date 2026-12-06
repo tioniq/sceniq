@@ -56,7 +56,7 @@ export function styleAttrsToSvg(s: SvgStyleAttrs): string {
   if (s.clipPath) {
     parts.push(`clip-path="${escapeXml(s.clipPath)}"`)
   }
-  return parts.length ? " " + parts.join(" ") : ""
+  return parts.length ? ` ${parts.join(" ")}` : ""
 }
 
 // ---------------------------------------------------------------------------
@@ -138,7 +138,7 @@ export function itemToRawSvg(item: SvgItem): string {
       if (item.dominantBaseline) {
         fontParts.push(`dominant-baseline="${item.dominantBaseline}"`)
       }
-      const fontStr = fontParts.length ? " " + fontParts.join(" ") : ""
+      const fontStr = fontParts.length ? ` ${fontParts.join(" ")}` : ""
       return `<text x="${item.x}" y="${item.y}"${fontStr}${styleAttrsToSvg(item)}>${escapeXml(item.content)}</text>`
     }
 

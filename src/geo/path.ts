@@ -155,7 +155,7 @@ export function distanceToSegment(point: Point, a: Point, b: Point): number {
   const dy = b.y - a.y
   const lengthSquared = dx * dx + dy * dy
   let t = lengthSquared === 0 ? 0 : ((point.x - a.x) * dx + (point.y - a.y) * dy) / lengthSquared
-  t = t < 0 ? 0 : t > 1 ? 1 : t
+  t = t < 0 ? 0 : Math.min(t, 1)
   return Math.hypot(point.x - (a.x + t * dx), point.y - (a.y + t * dy))
 }
 

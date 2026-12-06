@@ -45,8 +45,8 @@ function collectDefs(items: SvgItem[], dc: MutableDrawContext): void {
     } else if (item.type === "defs") {
       for (const child of item.children) {
         const asAny = child as unknown as Record<string, unknown>
-        if ("id" in child && asAny["id"]) {
-          dc.defs.set(asAny["id"] as string, child)
+        if ("id" in child && asAny.id) {
+          dc.defs.set(asAny.id as string, child)
         }
         collectDefs([child], dc)
       }
