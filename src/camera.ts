@@ -1,5 +1,5 @@
 import { Point } from "./geo/point"
-import { createConstVar, EventDispatcher, type EventObserver, type Var, Vary } from "@tioniq/eventiq"
+import { createConstVar, EventDispatcher, type EventObserver, isVariableOf, type Var, type VarOrVal, Vary } from "@tioniq/eventiq"
 import { DisposableAction, DisposableStore, type Disposiq, type IDisposable } from "@tioniq/disposiq"
 import { type AnimationInterpolator, animationInterpolators } from "./animation/interpolator"
 import type { RectBounds } from "./graphics/rect-bounds"
@@ -21,6 +21,27 @@ export interface ZoomData {
 // biome-ignore lint/suspicious/noConfusingVoidType: an interceptor that returns nothing leaves the zoom as it is; `undefined` would reject functions typed as returning `void`
 export type ZoomInterceptor = (data: ZoomData, currentZoom: number) => ZoomData | void | "ignore"
 
+/** What a {@link PanInterceptor} is shown: the matrix a change would leave, and the screen it is seen on. */
+export interface PanData {
+  /** The proposed matrix: world to the surface's device pixels, as {@link Camera.matrix}. */
+  readonly matrix: DOMMatrixReadOnly
+  /** The proposed translation (`matrix.e`, `matrix.f`), in device pixels. */
+  readonly translation: Point
+  /** The screen's size in device pixels. */
+  readonly width: number
+  readonly height: number
+  /** Device pixels per CSS pixel. */
+  readonly dpr: number
+}
+
+/**
+ * Limits where the camera may look. Called after every change of the matrix (a pan, a zoom, `setMatrix`,
+ * each step of an animation) with the matrix that change would leave; returns the translation to use
+ * instead, in device pixels, or nothing to accept it.
+ */
+// biome-ignore lint/suspicious/noConfusingVoidType: an interceptor that returns nothing accepts the matrix; `undefined` would reject functions typed as returning `void`
+export type PanInterceptor = (data: PanData) => Point | void
+
 /**
  * The view transform of a {@link Surface}: a mutable matrix from world coordinates to the surface's
  * device pixels. It includes the device pixel ratio, so `currentZoom` 1 shows one world unit per CSS
@@ -32,6 +53,7 @@ export class Camera implements IDisposable {
   private readonly _zoom = new Vary<number>(1)
   private readonly _matrix: DOMMatrix
   private readonly _zoomInterceptors: ZoomInterceptor[] = []
+  private readonly _panInterceptors: PanInterceptor[] = []
   private readonly _context: CanvasRenderingContext2D
   private readonly _dpr: Var<number>
   private readonly _scheduler: FrameScheduler
@@ -59,6 +81,7 @@ export class Camera implements IDisposable {
             return
           }
           this._matrix.scaleSelf(scale, scale)
+          this._limitPan()
           this._onMatrixChanged.dispatch(this._matrix)
         }),
       )
@@ -131,6 +154,62 @@ export class Camera implements IDisposable {
   }
 
   /**
+   * Adds a limit on where the camera may look; see {@link PanInterceptor} and
+   * {@link createBoundsPanInterceptor}. It applies at once and after every later change, so drags, wheel
+   * pans, glides and every step of an animation stay within it; an animation computes each step from
+   * its start and end, so a step that was held back does not throw the next ones off. Disposing the
+   * result removes it.
+   */
+  addPanInterceptor(interceptor: PanInterceptor): Disposiq {
+    this._panInterceptors.push(interceptor)
+    this.applyPanLimits()
+    return new DisposableAction(() => {
+      const index = this._panInterceptors.indexOf(interceptor)
+      if (index >= 0) {
+        this._panInterceptors.splice(index, 1)
+      }
+    })
+  }
+
+  /**
+   * Brings the matrix back within the pan interceptors' limits, for when the limits themselves or the
+   * screen's size changed (`attachZoomPan` calls it for its `bounds`). True when it moved the camera.
+   */
+  applyPanLimits(): boolean {
+    if (!this._limitPan()) {
+      return false
+    }
+    this._onMatrixChanged.dispatch(this._matrix)
+    return true
+  }
+
+  /** Applies the pan interceptors to the matrix in place; true when they moved it. */
+  private _limitPan(): boolean {
+    const interceptors = this._panInterceptors
+    if (interceptors.length === 0) {
+      return false
+    }
+    const matrix = this._matrix
+    const canvas = this._context.canvas
+    const startX = matrix.e
+    const startY = matrix.f
+    for (const interceptor of interceptors) {
+      const result = interceptor({
+        matrix,
+        translation: new Point(matrix.e, matrix.f),
+        width: canvas.width,
+        height: canvas.height,
+        dpr: this._dpr.value,
+      })
+      if (result && Number.isFinite(result.x) && Number.isFinite(result.y)) {
+        matrix.e = result.x
+        matrix.f = result.y
+      }
+    }
+    return matrix.e !== startX || matrix.f !== startY
+  }
+
+  /**
    * Multiplies the zoom by `zoom` about `anchor` (world coordinates; the world origin by default),
    * after the zoom interceptors (`minZoom`/`maxZoom` among them) had their say. False when nothing
    * changed.
@@ -162,6 +241,7 @@ export class Camera implements IDisposable {
     } else {
       matrix.scaleSelf(scale, scale)
     }
+    this._limitPan()
     this._changed()
     return true
   }
@@ -182,17 +262,19 @@ export class Camera implements IDisposable {
       next = new DOMMatrix().translateSelf(cx, cy).scaleSelf(scale, scale).translateSelf(-cx, -cy).multiplySelf(next)
     }
     const current = this._matrix
+    const before = [current.a, current.b, current.c, current.d, current.e, current.f]
+    current.setMatrixValue(next.toString())
+    this._limitPan()
     if (
-      current.a === next.a &&
-      current.b === next.b &&
-      current.c === next.c &&
-      current.d === next.d &&
-      current.e === next.e &&
-      current.f === next.f
+      current.a === before[0] &&
+      current.b === before[1] &&
+      current.c === before[2] &&
+      current.d === before[3] &&
+      current.e === before[4] &&
+      current.f === before[5]
     ) {
       return
     }
-    current.setMatrixValue(next.toString())
     this._changed()
   }
 
@@ -201,9 +283,21 @@ export class Camera implements IDisposable {
     return this.zoom(zoom / this._zoom.value, anchor)
   }
 
-  pan(delta: Point): void {
-    this._matrix.translateSelf(delta.x, delta.y)
-    this._onMatrixChanged.dispatch(this._matrix)
+  /**
+   * Moves the view by `delta` world units, within the pan interceptors' limits. False when a limit held
+   * it where it was (a glide then stops).
+   */
+  pan(delta: Point): boolean {
+    const matrix = this._matrix
+    const startX = matrix.e
+    const startY = matrix.f
+    matrix.translateSelf(delta.x, delta.y)
+    this._limitPan()
+    if (matrix.e === startX && matrix.f === startY && (delta.x !== 0 || delta.y !== 0)) {
+      return false
+    }
+    this._onMatrixChanged.dispatch(matrix)
+    return true
   }
 
   /** After the matrix's scale changed: the zoom follows from it, then listeners hear of it. */
@@ -457,3 +551,61 @@ export function createMinMaxZoomInterceptor(minZoom: number | undefined, maxZoom
   }
 }
 
+/**
+ * A {@link PanInterceptor} that keeps `bounds` (world units; a variable is read at each change) on
+ * screen: at least `keepInView` CSS pixels of it stay visible along each axis, or all of it where it is
+ * narrower than that. `Infinity` (the default) keeps all of it in view while it fits, and the screen
+ * covered by it when it does not, as a map or an image viewer does. Null bounds limit nothing.
+ *
+ * ```ts
+ * camera.addPanInterceptor(createBoundsPanInterceptor(contentBounds, 80))
+ * ```
+ */
+export function createBoundsPanInterceptor(bounds: VarOrVal<RectBounds | null>, keepInView: number = Infinity): PanInterceptor {
+  return ({ matrix, width, height, dpr }) => {
+    const rect = isVariableOf<RectBounds | null>(bounds) ? bounds.value : bounds
+    if (!rect) {
+      return
+    }
+    // The bounds on screen: the box around their corners, in device pixels.
+    let x0 = Infinity
+    let y0 = Infinity
+    let x1 = -Infinity
+    let y1 = -Infinity
+    for (const [x, y] of [
+      [rect.x, rect.y],
+      [rect.x + rect.width, rect.y],
+      [rect.x, rect.y + rect.height],
+      [rect.x + rect.width, rect.y + rect.height],
+    ]) {
+      const sx = matrix.a * x + matrix.c * y + matrix.e
+      const sy = matrix.b * x + matrix.d * y + matrix.f
+      x0 = Math.min(x0, sx)
+      x1 = Math.max(x1, sx)
+      y0 = Math.min(y0, sy)
+      y1 = Math.max(y1, sy)
+    }
+    const keep = Math.max(0, keepInView) * dpr
+    const dx = keepShift(x0, x1, width, keep)
+    const dy = keepShift(y0, y1, height, keep)
+    if (dx === 0 && dy === 0) {
+      return
+    }
+    return new Point(matrix.e + dx, matrix.f + dy)
+  }
+}
+
+/**
+ * How far to move a span `[from, to]` so that it overlaps `[0, screen]` by at least `keep`, or by all
+ * it can (its own length, the screen's).
+ */
+function keepShift(from: number, to: number, screen: number, keep: number): number {
+  const need = Math.min(keep, to - from, screen)
+  if (to < need) {
+    return need - to
+  }
+  if (from > screen - need) {
+    return screen - need - from
+  }
+  return 0
+}

@@ -26,7 +26,10 @@ export {
   type FitBoundsOptions,
   type ZoomData,
   type ZoomInterceptor,
+  type PanData,
+  type PanInterceptor,
   createMinMaxZoomInterceptor,
+  createBoundsPanInterceptor,
 } from "./camera"
 export { attachZoomPan, type ZoomPanOptions, type WheelAction } from "./zoom-pan"
 export {

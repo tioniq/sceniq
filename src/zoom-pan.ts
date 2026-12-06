@@ -1,6 +1,8 @@
 import { DisposableStore, type IDisposable } from "@tioniq/disposiq"
 import { animationInterpolators } from "./animation/interpolator"
-import { createMinMaxZoomInterceptor } from "./camera"
+import { isVariable, type VarOrVal } from "@tioniq/eventiq"
+import { createBoundsPanInterceptor, createMinMaxZoomInterceptor } from "./camera"
+import type { RectBounds } from "./graphics/rect-bounds"
 import { Point } from "./geo/point"
 import { pinchStep, wheelDeltaPixels, type WheelZoomOptions, wheelZoomFactor } from "./input/gestures"
 import type { KeyboardObserveEvent } from "./input/keyboard-observer"
@@ -31,6 +33,19 @@ export interface ZoomPanOptions {
   readonly minZoom?: number
   /** The largest zoom the controls (and anything else zooming the camera) may reach. */
   readonly maxZoom?: number
+  /**
+   * Where the content is, in world units: the camera may not lose it. Drags, wheel pans, pinches,
+   * glides, `flyTo`, `fitBounds` and `setMatrix` all stay within the limit, because it is a pan
+   * interceptor on the camera (see `createBoundsPanInterceptor`). A variable is followed, and a resize
+   * applies it again. Null: no limit.
+   */
+  readonly bounds?: VarOrVal<RectBounds | null>
+  /**
+   * With `bounds`: how many CSS pixels of the content stay on screen along each axis (all of it where it
+   * is smaller). Default `Infinity`: the content stays wholly in view while it fits, and covers the
+   * screen when it does not.
+   */
+  readonly keepInView?: number
   /**
    * Kinetic panning: a drag released while moving glides on and slows down. True for the defaults, or
    * `timeConstant` (ms for the speed to fall to about a third, default 325) and `minSpeed` (CSS pixels
@@ -143,11 +158,17 @@ export function attachZoomPan(scene: Scene, surface: Surface, options?: ZoomPanO
         const dt = Math.min(64, t - glide.last)
         glide.last = t
         if (dt <= 0) return
+        let moved: boolean
         try {
-          camera.pan(glide.velocity.multiply(dt / camera.currentZoom.value))
+          moved = camera.pan(glide.velocity.multiply(dt / camera.currentZoom.value))
         } catch (error) {
           stopGlide()
           throw error
+        }
+        if (!moved) {
+          // Held at the edge of the bounds.
+          stopGlide()
+          return
         }
         glide.velocity = glide.velocity.multiply(Math.exp(-dt / inertia.timeConstant))
         if (glide.velocity.length < 0.01) stopGlide()
@@ -214,6 +235,18 @@ export function attachZoomPan(scene: Scene, surface: Surface, options?: ZoomPanO
 
   if (options?.minZoom != undefined || options?.maxZoom != undefined) {
     subscriptions.add(camera.addZoomInterceptor(createMinMaxZoomInterceptor(options.minZoom, options.maxZoom)))
+  }
+  const bounds = options?.bounds
+  if (bounds !== undefined) {
+    subscriptions.add(camera.addPanInterceptor(createBoundsPanInterceptor(bounds, options?.keepInView)))
+    if (isVariable(bounds)) {
+      subscriptions.add(bounds.subscribeSilent(() => camera.applyPanLimits()))
+    }
+    // A resize changes what is on screen.
+    const size = (surface as Partial<Surface>).size
+    if (size) {
+      subscriptions.add(size.subscribeSilent(() => camera.applyPanLimits()))
+    }
   }
 
   /** The pointer that pans; null when not dragging. Set through {@link setDragPointer}. */
