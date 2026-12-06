@@ -99,7 +99,7 @@ export class IndentImpl implements Indent {
     return new IndentImpl(this._left, this._right, this._top, this._bottom)
   }
 
-  static readonly zero = /* @__PURE__ */ new IndentImpl(0, 0, 0, 0)
+  static readonly zero: IndentImpl = /* @__PURE__ */ new IndentImpl(0, 0, 0, 0)
 
   static from(indent: Indent): IndentImpl {
     return new IndentImpl(indent.left, indent.right, indent.top, indent.bottom)

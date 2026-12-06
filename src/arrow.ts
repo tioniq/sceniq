@@ -6,7 +6,7 @@ export function drawArrow(
   toY: number,
   arrowWidth?: number | null,
   color?: string | null
-) {
+): void {
   //variables to be used when creating the arrow
   const headLen = 10
   const angle = Math.atan2(toY - fromY, toX - fromX)

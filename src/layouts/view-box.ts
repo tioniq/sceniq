@@ -12,9 +12,9 @@ export type ViewSize = number | "max" | "min"
  * (fill the parent) and {@link fromOptional} (a size with optional limits).
  */
 export class ViewBox {
-  static readonly min = /* @__PURE__ */ new ViewBox("min", "min", 0, 0, Infinity, Infinity)
-  static readonly max = /* @__PURE__ */ new ViewBox("max", "max", 0, 0, Infinity, Infinity)
-  static readonly zero = /* @__PURE__ */ new ViewBox(0, 0, 0, 0, 0, 0)
+  static readonly min: ViewBox = /* @__PURE__ */ new ViewBox("min", "min", 0, 0, Infinity, Infinity)
+  static readonly max: ViewBox = /* @__PURE__ */ new ViewBox("max", "max", 0, 0, Infinity, Infinity)
+  static readonly zero: ViewBox = /* @__PURE__ */ new ViewBox(0, 0, 0, 0, 0, 0)
 
   readonly minWidth: number
   readonly minHeight: number

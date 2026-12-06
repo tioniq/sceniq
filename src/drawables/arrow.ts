@@ -48,7 +48,7 @@ export class ArrowView extends View {
     return RectBounds.fromTwoPoints(from, to)
   }
 
-  protected override doDraw(context: CanvasRenderingContext2D, _state: DrawState) {
+  protected override doDraw(context: CanvasRenderingContext2D, _state: DrawState): void {
     const from = this._from.value
     const to = this._to.value
     const color = this._color.value

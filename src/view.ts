@@ -144,7 +144,7 @@ export class View extends LiveObject {
     return this._onMounted?.()
   }
 
-  protected override handleUnsubscribed() {
+  protected override handleUnsubscribed(): void {
     this._attached.value = false
     this._hovered.value = false
     this._pressed.value = false
@@ -418,7 +418,7 @@ export class View extends LiveObject {
 
   private _downAction: PointerActionEvent | null = null
 
-  handleMouseLeave() {
+  handleMouseLeave(): void {
     if (this._downAction) {
       this._downAction = null
     }

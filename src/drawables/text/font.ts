@@ -132,7 +132,7 @@ export class TextFontImpl extends LiveObject implements TextFont {
     this._kerning = this.createVary(options?.kerning, strictEqualityComparer)
   }
 
-  protected override invalidate() {
+  protected override invalidate(): void {
     this._dirty = true
     super.invalidate()
   }

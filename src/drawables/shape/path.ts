@@ -261,7 +261,7 @@ export class PathView extends View {
 }
 
 /** The same class as {@link PathView}, for those who look for curves. */
-export const CurveView = PathView
+export const CurveView: typeof PathView = PathView
 export type CurveView = PathView
 export type CurveViewOptions = PathViewOptions
 

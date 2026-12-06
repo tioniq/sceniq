@@ -89,7 +89,7 @@ export class Point {
     return new Point(overrides.x ?? this.x, overrides.y ?? this.y)
   }
 
-  distanceTo(other: Point) {
+  distanceTo(other: Point): number {
     return Math.sqrt((this.x - other.x) ** 2 + (this.y - other.y) ** 2)
   }
 
@@ -113,15 +113,15 @@ export class Point {
     return `(${this.x}, ${this.y})`
   }
 
-  static readonly zero = /* @__PURE__ */ new Point(0, 0)
+  static readonly zero: Point = /* @__PURE__ */ new Point(0, 0)
 
-  static readonly one = /* @__PURE__ */ new Point(1, 1)
+  static readonly one: Point = /* @__PURE__ */ new Point(1, 1)
 
-  static fromDomPoint(domPoint: DOMPoint) {
+  static fromDomPoint(domPoint: DOMPoint): Point {
     return new Point(domPoint.x, domPoint.y)
   }
 
-  static from(data: { x: number; y: number }) {
+  static from(data: { x: number; y: number }): Point {
     return new Point(data.x, data.y)
   }
 }

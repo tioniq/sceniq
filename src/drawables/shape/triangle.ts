@@ -49,7 +49,7 @@ export class TriangleView extends View {
     this._lineDash = options.lineDash
   }
 
-  protected doDraw(context: CanvasRenderingContext2D, state: DrawState) {
+  protected doDraw(context: CanvasRenderingContext2D, state: DrawState): void {
     const size = state.localBounds.size
     const fill = this._fillColor.value
     const direction = this._direction

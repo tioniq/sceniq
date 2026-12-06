@@ -48,7 +48,7 @@ export class HexagonView extends View {
     this._orientation = options.orientation ?? "flat"
   }
 
-  protected doDraw(context: CanvasRenderingContext2D, state: DrawState) {
+  protected doDraw(context: CanvasRenderingContext2D, state: DrawState): void {
     const { size } = state.localBounds
     const fill = this._fillColor.value
     const stroke = this._strokeColor.value

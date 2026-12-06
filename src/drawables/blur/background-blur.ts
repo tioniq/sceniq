@@ -43,7 +43,7 @@ export class BackgroundBlur extends View {
     return RectBounds.fromSize(viewBox.getRealSize())
   }
 
-  protected doDraw(context: CanvasRenderingContext2D, state: DrawState) {
+  protected doDraw(context: CanvasRenderingContext2D, state: DrawState): void {
     const radius = this._radius.value | 0
     if (radius <= 0) {
       return

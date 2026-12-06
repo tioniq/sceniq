@@ -82,5 +82,5 @@ export class Line {
     return new Line(p1.x, p1.y, p2.x, p2.y)
   }
 
-  static readonly zero = /* @__PURE__ */ new Line(0, 0, 0, 0)
+  static readonly zero: Line = /* @__PURE__ */ new Line(0, 0, 0, 0)
 }

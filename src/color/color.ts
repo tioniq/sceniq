@@ -107,17 +107,17 @@ export class Color {
     throw new Error("Invalid color format")
   }
 
-  static readonly black = /* @__PURE__ */ new Color(0, 0, 0, 255)
+  static readonly black: Color = /* @__PURE__ */ new Color(0, 0, 0, 255)
 
-  static readonly white = /* @__PURE__ */ new Color(255, 255, 255, 255)
+  static readonly white: Color = /* @__PURE__ */ new Color(255, 255, 255, 255)
 
-  static readonly red = /* @__PURE__ */ new Color(255, 0, 0, 255)
+  static readonly red: Color = /* @__PURE__ */ new Color(255, 0, 0, 255)
 
-  static readonly green = /* @__PURE__ */ new Color(0, 255, 0, 255)
+  static readonly green: Color = /* @__PURE__ */ new Color(0, 255, 0, 255)
 
-  static readonly blue = /* @__PURE__ */ new Color(0, 0, 255, 255)
+  static readonly blue: Color = /* @__PURE__ */ new Color(0, 0, 255, 255)
 
-  static readonly transparent = /* @__PURE__ */ new Color(0, 0, 0, 0)
+  static readonly transparent: Color = /* @__PURE__ */ new Color(0, 0, 0, 0)
 
   static fromRgb(r: number, g: number, b: number, a: number = 255): Color {
     return new Color(r, g, b, a)

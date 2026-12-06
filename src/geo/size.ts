@@ -12,35 +12,35 @@ export class Size implements SizeLike {
     public readonly height: number
   ) {}
 
-  get aspectRatio() {
+  get aspectRatio(): number {
     return this.width / this.height
   }
 
-  get isLandscape() {
+  get isLandscape(): boolean {
     return this.width > this.height
   }
 
-  get isPortrait() {
+  get isPortrait(): boolean {
     return this.height > this.width
   }
 
-  get isSquare() {
+  get isSquare(): boolean {
     return this.width === this.height
   }
 
-  get isWide() {
+  get isWide(): boolean {
     return this.width > this.height
   }
 
-  get isTall() {
+  get isTall(): boolean {
     return this.height > this.width
   }
 
-  get isZero() {
+  get isZero(): boolean {
     return this.width === 0 || this.height === 0
   }
 
-  equals(other: Size) {
+  equals(other: Size): boolean {
     return this.width === other.width && this.height === other.height
   }
 
@@ -99,7 +99,7 @@ export class Size implements SizeLike {
     return `Size(${this.width}, ${this.height})`
   }
 
-  static readonly zero = /* @__PURE__ */ new Size(0, 0)
+  static readonly zero: Size = /* @__PURE__ */ new Size(0, 0)
 
   static fromPoint(point: Point): Size {
     return new Size(point.x, point.y)
@@ -111,11 +111,11 @@ export class Size implements SizeLike {
     return new Size(width, height)
   }
 
-  static from(values: { width: number; height: number }) {
+  static from(values: { width: number; height: number }): Size {
     return new Size(values.width, values.height)
   }
 
-  static square(size: number) {
+  static square(size: number): Size {
     return new Size(size, size)
   }
 }

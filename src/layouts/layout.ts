@@ -284,7 +284,7 @@ export class Layout extends View {
     paddingOffset: Point,
     childrenState: DrawState[],
     childrenOffsets: Point[]
-  ) {
+  ): void {
     const background = this._background
     if (background == null || !background.visible.value) {
       return
@@ -399,7 +399,7 @@ export class Layout extends View {
   }
 }
 
-export function isAnyChildVisible(childrenState: DrawState[]) {
+export function isAnyChildVisible(childrenState: DrawState[]): boolean {
   for (let i = 0; i < childrenState.length; i++) {
     if (childrenState[i].visibleInScreen) {
       return true

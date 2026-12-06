@@ -27,7 +27,7 @@ export class ViewContainer extends View {
     return (context && this._content.getVisibleBounds(context)) ?? RectBounds.zero
   }
 
-  protected doDraw(context: CanvasRenderingContext2D, _state: DrawState) {
+  protected doDraw(context: CanvasRenderingContext2D, _state: DrawState): void {
     this._content.draw(context)
   }
 }

@@ -463,11 +463,11 @@ export class Scene implements IDisposable {
     return this._pointerObserver.addExternalElement(element, options)
   }
 
-  simulateMouseLeave() {
+  simulateMouseLeave(): void {
     this._pointerObserver.simulateMouseLeave()
   }
 
-  dispose() {
+  dispose(): void {
     if (this._disposables.disposed) {
       return
     }

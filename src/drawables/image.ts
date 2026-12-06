@@ -311,7 +311,7 @@ export class ImageView extends View {
     return RectBounds.fromSize(measuredBox.getRealSize(new Size(preferredWidth, preferredHeight)))
   }
 
-  protected override doDraw(context: CanvasRenderingContext2D, state: DrawState) {
+  protected override doDraw(context: CanvasRenderingContext2D, state: DrawState): void {
     const image = this._image.value
     if (!image) {
       return

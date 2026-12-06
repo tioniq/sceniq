@@ -165,7 +165,7 @@ export class RectBounds {
     return `RectBounds(x=${this.x}, y=${this.y}, width=${this.width}, height=${this.height})`
   }
 
-  static readonly zero = /* @__PURE__ */ new RectBounds(0, 0, 0, 0)
+  static readonly zero: RectBounds = /* @__PURE__ */ new RectBounds(0, 0, 0, 0)
 
   static fromPoints(x1: number, y1: number, x2: number, y2: number): RectBounds {
     const x = Math.min(x1, x2)
@@ -189,7 +189,7 @@ export class RectBounds {
     return new RectBounds(x, y, width, height)
   }
 
-  static fromBounds(bounds: { x: number; y: number; width: number; height: number }) {
+  static fromBounds(bounds: { x: number; y: number; width: number; height: number }): RectBounds {
     return new RectBounds(bounds.x, bounds.y, bounds.width, bounds.height)
   }
 

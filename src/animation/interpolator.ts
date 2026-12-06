@@ -63,7 +63,14 @@ export class OvershootInterpolator extends AnimationInterpolator {
 }
 
 /** Ready-made easings for {@link tween}, camera animations and {@link FrameScheduler.animate}. */
-export const animationInterpolators = {
+export const animationInterpolators: {
+  linear: LinearInterpolator
+  easeIn: EaseInInterpolator
+  easeOut: EaseOutInterpolator
+  easeInOut: EaseInOutInterpolator
+  bounce: BounceInterpolator
+  overshoot: OvershootInterpolator
+} = {
   linear: new LinearInterpolator(),
   easeIn: new EaseInInterpolator(),
   easeOut: new EaseOutInterpolator(),

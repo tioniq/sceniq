@@ -351,7 +351,7 @@ export class Surface implements IDisposable {
     return disposables
   }
 
-  dispose() {
+  dispose(): void {
     if (this._disposables.disposed) {
       return
     }
