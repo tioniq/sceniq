@@ -1,11 +1,20 @@
 // @vitest-environment happy-dom
-import { describe, expect, it } from "vitest"
+import { describe, expect, it, vi } from "vitest"
 import { parseSvg } from "../src/svg"
 import type { SvgCircle, SvgGroup, SvgPath, SvgRect, SvgText } from "../src/svg"
 
 const svg = (body: string, attrs = 'viewBox="0 0 100 50"') => `<svg xmlns="http://www.w3.org/2000/svg" ${attrs}>${body}</svg>`
 
 describe("parseSvg", () => {
+  it("throws a clear error where there is no DOMParser", () => {
+    vi.stubGlobal("DOMParser", undefined)
+    try {
+      expect(() => parseSvg("<svg/>")).toThrow("sceniq needs DOMParser to parse SVG")
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
   it("takes its size from the viewBox first", () => {
     expect(parseSvg(svg("", 'viewBox="0 0 100 50" width="10" height="10"')).size).toEqual({ width: 100, height: 50 })
   })
