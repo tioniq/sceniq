@@ -25,6 +25,11 @@ export class Color {
     return `rgb(${this.r}, ${this.g}, ${this.b})`
   }
 
+  /** `rgba(r, g, b, a)` with alpha from 0 to 1, as a canvas and CSS take it. */
+  toRgbaString(): string {
+    return `rgba(${this.r}, ${this.g}, ${this.b}, ${Math.round((this.a / 255) * 1000) / 1000})`
+  }
+
   toHexString(): string {
     return `#${this.r.toString(16).padStart(2, "0")}${this.g.toString(16).padStart(2, "0")}${this.b.toString(16).padStart(2, "0")}${this.a.toString(16).padStart(2, "0")}`
   }

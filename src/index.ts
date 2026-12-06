@@ -169,6 +169,14 @@ export {
 } from "./geo/path"
 export { RectBounds } from "./graphics/rect-bounds"
 export { Color } from "./color/color"
+export {
+  resolveCssColor,
+  readCssColor,
+  createThemeVar,
+  createCssColorVar,
+  type CssColorOptions,
+  type ThemeVarOptions,
+} from "./color/css-color"
 export { getAverageColor, getDominantColor, getColors } from "./utils/color"
 export { clamp } from "./utils/math"
 
