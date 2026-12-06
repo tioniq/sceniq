@@ -10,6 +10,7 @@ import {
 } from "@tioniq/eventiq"
 import { type AnimationInterpolator, animationInterpolators } from "./animation/interpolator"
 import { Camera } from "./camera"
+import { setCanvasPixelRatio } from "./device/canvas-ratio"
 import { Point } from "./geo/point"
 import { Size } from "./geo/size"
 import type { KeyboardObserver } from "./input/keyboard-observer"
@@ -75,6 +76,7 @@ export class Surface implements IDisposable {
     this._context = context
     const dpr = options?.dpr
     this._dpr = isVariableOf<number>(dpr) ? dpr : createConstVar(dpr || 1)
+    setCanvasPixelRatio(canvas, this._dpr)
     this._camera = new Camera(context, {
       dpr: this._dpr,
       scheduler: this._scheduler,
@@ -188,6 +190,7 @@ export class Surface implements IDisposable {
       bitmap: options?.bitmap,
     })
     shareZoomLevels(canvas, this._zoomLevels)
+    setCanvasPixelRatio(canvas, this._dpr)
     const layerData: LayerData = {
       layer: layer,
       canvas: canvas,

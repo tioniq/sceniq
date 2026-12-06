@@ -1,5 +1,6 @@
 import { isVariableOf, type IVary, type Var, type VarOrVal } from "@tioniq/eventiq"
 import { Color } from "../../color/color"
+import { canvasPixelRatio } from "../../device/canvas-ratio"
 import {
   distanceToPolylines,
   flattenPath,
@@ -131,7 +132,7 @@ export class PathView extends View {
 
   override getDrawState(context: LayoutContext): DrawState | null {
     if (this._constantScreenWidth) {
-      this._unitsPerPixel = unitsPerCssPixel(context.context.getTransform())
+      this._unitsPerPixel = unitsPerCssPixel(context.context)
     }
     return super.getDrawState(context)
   }
@@ -151,7 +152,7 @@ export class PathView extends View {
     const strokeColor = this._strokeColor.value
     const fillColor = this._fillColor.value
     if (this._constantScreenWidth) {
-      this._unitsPerPixel = unitsPerCssPixel(context.getTransform())
+      this._unitsPerPixel = unitsPerCssPixel(context)
     }
     const lineWidth = this._effectiveLineWidth()
     context.save()
@@ -197,14 +198,14 @@ export class PathView extends View {
   }
 
   protected override hitSlop(action: PointerActionEvent): number {
-    return this._hitTolerance * unitsPerCssPixel(action.context.getTransform())
+    return this._hitTolerance * unitsPerCssPixel(action.context)
   }
 
   protected override hitTest(context: HitTestContext): boolean {
     const location = this.location.value
     const point = context.position.subtract(location)
     // The tolerance is in CSS pixels on screen; the layer's transform says how many units that is.
-    const tolerance = this._hitTolerance * unitsPerCssPixel(context.context.getTransform())
+    const tolerance = this._hitTolerance * unitsPerCssPixel(context.context)
     return this.isPointOnStroke(point, tolerance)
   }
 
@@ -265,13 +266,13 @@ export type CurveView = PathView
 export type CurveViewOptions = PathViewOptions
 
 /**
- * View units per CSS pixel under `transform` (which includes the device pixel ratio, read from the
- * page): the inverse of the transform's scale.
+ * View units per CSS pixel in `context`: the inverse of its transform's scale, which includes the
+ * device pixel ratio of the canvas (its surface's, so an export at a larger scale keeps the proportions).
  */
-function unitsPerCssPixel(transform: DOMMatrixReadOnly | { a: number; b: number }): number {
+function unitsPerCssPixel(context: CanvasRenderingContext2D): number {
+  const transform = context.getTransform()
   const scale = Math.hypot(transform.a, transform.b)
-  const dpr = globalThis.devicePixelRatio || 1
-  return scale > 0 ? dpr / scale : 1
+  return scale > 0 ? canvasPixelRatio(context.canvas) / scale : 1
 }
 
 function colorOption(value: VarOrVal<string | Color | null>): VarOrVal<string | null> {
