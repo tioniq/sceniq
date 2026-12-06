@@ -36,7 +36,7 @@ export abstract class Drawable {
     return new BlurredDrawable(this, radius)
   }
 
-  handleMouseAction(_action: PointerActionEvent) {
+  handleMouseAction(_action: PointerActionEvent): boolean {
     return false
   }
 

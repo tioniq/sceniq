@@ -1,0 +1,27 @@
+# Checks on every push to main and on pull requests that the package would publish to JSR, without
+# publishing it: JSR is stricter about types in the public API than tsc.
+name: JSR check
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Dry run
+        run: npx --yes jsr publish --dry-run

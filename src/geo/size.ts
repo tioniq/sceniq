@@ -95,7 +95,7 @@ export class Size implements SizeLike {
     return new Size(this.width + horizontal * 2, this.height + vertical * 2)
   }
 
-  public toString() {
+  public toString(): string {
     return `Size(${this.width}, ${this.height})`
   }
 

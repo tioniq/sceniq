@@ -161,7 +161,7 @@ export class RectBounds {
     return this.x === other.x && this.y === other.y && this.width === other.width && this.height === other.height
   }
 
-  public toString() {
+  public toString(): string {
     return `RectBounds(x=${this.x}, y=${this.y}, width=${this.width}, height=${this.height})`
   }
 

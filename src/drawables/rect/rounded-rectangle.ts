@@ -93,7 +93,7 @@ export class RoundedRectangleView extends View {
     this.invalidate()
   }
 
-  get lineWidth() {
+  get lineWidth(): number | undefined {
     return this._lineWidth
   }
 
@@ -118,7 +118,7 @@ export class RoundedRectangleView extends View {
     this._fillColor.value = value ?? null
   }
 
-  get strokeAlignment() {
+  get strokeAlignment(): StrokeAlignment | undefined {
     return this._strokeAlignment
   }
 
