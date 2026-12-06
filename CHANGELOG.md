@@ -5,6 +5,38 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.1] - 2026-12-06
+
+### Added
+
+- **Pan limits on the camera.** `camera.addPanInterceptor(interceptor)`, beside `addZoomInterceptor`: an
+  interceptor sees the matrix every change would leave (pans, zooms, `setMatrix`, each step of an animation)
+  and may move its translation. `createBoundsPanInterceptor(bounds, keepInView)` keeps at least `keepInView`
+  CSS pixels of a world rectangle on screen (default `Infinity`: wholly in view while it fits, covering the
+  screen when not). `attachZoomPan` takes `bounds` and `keepInView` for the same, following a bounds variable
+  and resizes; an inertial glide stops at the edge. `camera.applyPanLimits()` applies them again after they
+  change. `camera.pan` now returns whether it moved.
+- **`parsePathData(d)`**: SVG path data into `PathCommand`s, the whole grammar (`M L H V C S Q T A Z`, relative
+  and absolute, implicit repeats, `1e-3`, `.5.5`, `-1-2`, packed arc flags), with arcs as cubic curves.
+- **`pointerType` on click events**: `ViewClickEvent.pointerType` (`"mouse"`, `"touch"`, `"pen"`) from the
+  pointer that clicked, also on clicks held back by `clickDelay`, and on `ShapeBatchItemEvent` for item clicks.
+- `shouldPanStart` gets a second argument: the pressed point in world units for `attachZoomPan`, the range's
+  value under the pointer for `attachRangeZoom`.
+
+### Changed
+
+- `createThemeVar` read unwatched returns its last value while the watched attributes and media queries are
+  unchanged, and keeps the last object when a new read `equals` it, instead of calling `read` on every read.
+
+- Size budgets: the typical app is 25.1 kB gzipped (was 24.5) and everything 50.7 kB (was 48.6).
+
+### Documentation
+
+- `PathView` off screen: not drawn, its bounds cached per path, not laid out with `skipOffscreenLayout`; the cost
+  of a long dashed curve on screen.
+- `attachRangeZoom`: how a factor per wheel tick maps to `wheelZoom.speed`, `shouldPanStart` hit-testing, and
+  rows scrolled across the axis with a pointer handler and `chase`.
+
 ## [0.2.0] - 2026-12-06
 
 ### Added
@@ -112,6 +144,7 @@ The first release.
 - **Entry points.** `@tioniq/sceniq`, `@tioniq/sceniq/svg` (SVG parsing and drawing) and
   `@tioniq/sceniq/react` (`useScene`, `<SceneCanvas>`); ESM and CommonJS with types, tree-shakeable.
 
+[0.2.1]: https://github.com/tioniq/sceniq/releases/tag/v0.2.1
 [0.2.0]: https://github.com/tioniq/sceniq/releases/tag/v0.2.0
 [0.1.3]: https://github.com/tioniq/sceniq/releases/tag/v0.1.3
 [0.1.2]: https://github.com/tioniq/sceniq/releases/tag/v0.1.2
