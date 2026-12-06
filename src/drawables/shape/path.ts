@@ -61,6 +61,12 @@ const DEFAULT_ARROW_ANGLE = Math.PI / 7
 /**
  * A stroked (and optionally filled) path: polylines and quadratic or cubic Bézier curves, with
  * optional arrowheads and dashes. Its pointer hit area follows the stroke, not the bounding box.
+ * SVG path data becomes a path through {@link parsePathData}.
+ *
+ * Off screen it costs next to nothing: its bounds come from the path flattened once per path value,
+ * a view outside the screen is not drawn, and on a layer with `skipOffscreenLayout` it is not even
+ * laid out. On screen the canvas strokes, and dashes, the whole path, the parts beyond the screen too,
+ * so a very long dashed curve seen close up costs in proportion to its full length at that zoom.
  */
 export class PathView extends View {
   private readonly _path: IVary<ReadonlyArray<PathCommand>>

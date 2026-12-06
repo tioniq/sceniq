@@ -179,6 +179,7 @@ export {
   pathStart,
   pathEnd,
 } from "./geo/path"
+export { parsePathData } from "./geo/path-data"
 export { RectBounds } from "./graphics/rect-bounds"
 export { Color } from "./color/color"
 export {
