@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect, it, vi } from "vitest"
+import { createVar } from "@tioniq/eventiq"
 import { Layer } from "./layer"
 import { Drawable } from "./drawable"
 import type { Surface } from "./surface"
@@ -98,5 +99,49 @@ describe("Layer component bookkeeping", () => {
     layer.handleMouseAction(action)
     expect(a.calls).toBe(0)
     expect(b.calls).toBe(1)
+  })
+})
+
+describe("Layer order variables", () => {
+  it("walks components in their current order after many order changes, sorting once", () => {
+    const layer = createLayer()
+    const walked: number[] = []
+    const orders = Array.from({ length: 50 }, () => createVar(0))
+    orders.forEach((order, i) => {
+      const drawable = new HandlerDrawable(() => {
+        walked.push(i)
+        return false
+      })
+      layer.addComponent(drawable, order)
+    })
+    const sort = vi.spyOn(Array.prototype, "sort")
+    // Lift every even component above the rest, as a selection lifts its chain.
+    orders.forEach((order, i) => {
+      if (i % 2 === 0) order.value = 1
+    })
+    layer.handleMouseAction(action)
+    expect(sort).toHaveBeenCalledTimes(1)
+    sort.mockRestore()
+    const evens = Array.from({ length: 25 }, (_, k) => 48 - 2 * k)
+    const odds = Array.from({ length: 25 }, (_, k) => 49 - 2 * k)
+    // Topmost first: the lifted ones, each group in the order they were added, reversed.
+    expect(walked).toEqual([...evens, ...odds])
+  })
+
+  it("inserts a new component by order after pending order changes", () => {
+    const layer = createLayer()
+    const walked: string[] = []
+    const make = (name: string) =>
+      new HandlerDrawable(() => {
+        walked.push(name)
+        return false
+      })
+    const a = createVar(0)
+    layer.addComponent(make("a"), a)
+    layer.addComponent(make("b"), 1)
+    a.value = 2
+    layer.addComponent(make("c"), 1.5)
+    layer.handleMouseAction(action)
+    expect(walked).toEqual(["a", "c", "b"])
   })
 })

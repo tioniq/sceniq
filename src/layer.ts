@@ -75,6 +75,8 @@ export class Layer implements IDisposable {
   private _paintedEpoch = -1
   /** Something changed since the last frame: the layer must lay out and check its components. */
   private _changed = true
+  /** A component's order changed: the list is sorted again before it is next walked. */
+  private _unsorted = false
 
   constructor(
     canvas: Surface,
@@ -211,6 +213,7 @@ export class Layer implements IDisposable {
   /** @internal Called by the surface each frame. */
   draw(canvasDrawState: SurfaceDrawState): CanvasImageSource {
     const startTime = performance.now()
+    this._sortIfNeeded()
     const drawables = this._components
     const layerDrawState: LayerDrawState = {
       layer: this,
@@ -369,6 +372,13 @@ export class Layer implements IDisposable {
     return context.canvas
   }
 
+  private _sortIfNeeded(): void {
+    if (this._unsorted) {
+      this._unsorted = false
+      this._components.sort((a, b) => a.order - b.order)
+    }
+  }
+
   private _canDraw(drawable: Drawable, context: ShouldDrawContext): boolean {
     try {
       return drawable.canDraw(context)
@@ -384,6 +394,7 @@ export class Layer implements IDisposable {
 
   /** @internal Called by the surface with pointer input. */
   handleMouseAction(action: PointerActionEvent): boolean {
+    this._sortIfNeeded()
     // A handler may add or remove components (a hover change disposing overlays), so walk a snapshot.
     const components = this._components.slice()
     for (let i = components.length - 1; i >= 0; i--) {
@@ -434,7 +445,8 @@ export class Layer implements IDisposable {
         order.subscribeSilent(order => {
           paintComponent.order = order
           paintComponent.dirty = true
-          this._components.sort((a, b) => a.order - b.order)
+          // Many orders often change together (a selection lifting a few hundred items): one sort, later.
+          this._unsorted = true
           this._invalidate()
         })
       )
@@ -448,6 +460,7 @@ export class Layer implements IDisposable {
       this.removeComponent(component)
     }
     this._byItem.set(component, paintComponent)
+    this._sortIfNeeded()
     insertByOrder(this._components, paintComponent)
     component.onChanged
       .subscribe(() => {
