@@ -1,5 +1,5 @@
 import {
-  animationInterpolators,
+  attachRangeZoom,
   Container,
   HorizontalLayout,
   LinearLayout,
@@ -7,11 +7,11 @@ import {
   type PathCommand,
   Point,
   polylinePath,
+  type Range,
   RoundedRectangleView,
   Scene,
   Size,
   TextView,
-  tween,
   ViewBox,
 } from "@tioniq/sceniq"
 import { createVar, type Var } from "@tioniq/eventiq"
@@ -26,7 +26,7 @@ const page = createDemoPage({
     "the tick labels and the crosshair are all derived from it and from the canvas size, so panning sets one value and everything " +
     "that depends on it redraws. The legend is a LinearLayout of clickable rows that toggle the series.",
   source,
-  hint: "Drag to pan · wheel to zoom the time axis · hover for values · click a legend entry to toggle it",
+  hint: "Drag to pan · wheel or pinch to zoom the time axis · hover for values · click a legend entry to toggle it",
 })
 
 // ---------------------------------------------------------------------------------------------
@@ -57,10 +57,6 @@ const Y_MAX = 35
 // State: the visible range in days, the canvas size, the hovered day.
 // ---------------------------------------------------------------------------------------------
 
-interface Range {
-  readonly start: number
-  readonly end: number
-}
 
 const full: Range = { start: 0, end: DAYS - 1 }
 const range = createVar<Range>({ start: DAYS - 1 - 240, end: DAYS - 1 })
@@ -358,83 +354,49 @@ overlay.add(
 )
 
 // ---------------------------------------------------------------------------------------------
-// Input: drag to pan, wheel to zoom about the pointer, arrows, and a reset that tweens the range.
+// Input: attachRangeZoom drives the range (wheel zoom about the pointer, eased; drag with a glide;
+// sideways swipes; pinch), and the buttons fly it. Hover is the chart's own.
 // ---------------------------------------------------------------------------------------------
 
-function setRange(start: number, end: number): void {
-  const span = Math.min(full.end - full.start, Math.max(14, end - start))
-  const clampedStart = Math.min(Math.max(full.start, start), full.end - span)
-  range.value = { start: clampedStart, end: clampedStart + span }
-}
+const zoom = attachRangeZoom(scene, range, {
+  bounds: full,
+  minSpan: 14,
+  pixels: plot.map(p => ({ start: p.left, end: p.left + p.width })),
+  shouldPanStart: e => insidePlot(e.viewportPosition),
+  shouldHandleWheel: e => insidePlot(e.viewportPosition),
+})
 
-const dayAt = (x: number) => {
-  const p = plot.value
-  const r = range.value
-  return r.start + ((x - p.left) / p.width) * (r.end - r.start)
-}
-const insidePlot = (point: Point) => {
+const dayAt = (x: number) => zoom.valueAt(x)
+function insidePlot(point: Point): boolean {
   const p = plot.value
   return point.x >= p.left && point.x <= p.left + p.width && point.y >= p.top && point.y <= p.top + p.height
 }
 
-let dragging: number | null = null
 const input = scene.pointerObserver
-input.onPointerDown.subscribe(e => {
-  if (insidePlot(e.viewportPosition)) dragging = e.pointerId
-})
 input.onPointerMove.subscribe(e => {
   pointer.value = e.viewportPosition
-  if (dragging === e.pointerId) {
-    const r = range.value
-    const shift = (e.movement.x / plot.value.width) * (r.end - r.start)
-    setRange(r.start - shift, r.end - shift)
-  }
   hoverDay.value = insidePlot(e.viewportPosition)
     ? Math.min(DAYS - 1, Math.max(0, Math.round(dayAt(e.viewportPosition.x))))
     : null
 })
-input.onPointerUp.subscribe(() => {
-  dragging = null
-})
 input.onPointerLeave.subscribe(() => {
   hoverDay.value = null
-})
-input.onWheel.subscribe(e => {
-  if (!insidePlot(e.viewportPosition)) return
-  e.preventDefault()
-  const r = range.value
-  const anchor = dayAt(e.viewportPosition.x)
-  const factor = 2 ** ((e.delta.y + (e.shiftKey ? 0 : 0)) * 0.0015)
-  const dx = Math.abs(e.delta.x) > Math.abs(e.delta.y) ? (e.delta.x / plot.value.width) * (r.end - r.start) : 0
-  setRange(anchor - (anchor - r.start) * factor + dx, anchor + (r.end - anchor) * factor + dx)
 })
 scene.keyboardObserver.onKeyDown.subscribe(e => {
   const r = range.value
   const step = (r.end - r.start) * 0.2
-  if (e.key === "ArrowLeft") setRange(r.start - step, r.end - step)
-  else if (e.key === "ArrowRight") setRange(r.start + step, r.end + step)
+  if (e.key === "ArrowLeft") zoom.panBy(-step)
+  else if (e.key === "ArrowRight") zoom.panBy(step)
   else return
   e.preventDefault()
 })
 
 const reset = document.createElement("button")
 reset.textContent = "Show all three years"
-reset.addEventListener("click", () => {
-  tween(range, full, {
-    duration: 700,
-    easing: animationInterpolators.easeInOut,
-    lerp: (a, b, t) => ({ start: a.start + (b.start - a.start) * t, end: a.end + (b.end - a.end) * t }),
-  })
-})
+reset.addEventListener("click", () => zoom.fit())
 const lastMonths = document.createElement("button")
 lastMonths.textContent = "Last 8 months"
-lastMonths.addEventListener("click", () => {
-  tween(range, { start: DAYS - 1 - 240, end: DAYS - 1 }, {
-    duration: 700,
-    easing: animationInterpolators.easeInOut,
-    lerp: (a, b, t) => ({ start: a.start + (b.start - a.start) * t, end: a.end + (b.end - a.end) * t }),
-  })
-})
+lastMonths.addEventListener("click", () => zoom.setRange({ start: DAYS - 1 - 240, end: DAYS - 1 }, true))
 page.controls.append(reset, lastMonths)
 
 // For the screenshot script: a point inside the plot, two thirds across.

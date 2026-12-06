@@ -29,6 +29,15 @@ export {
   createMinMaxZoomInterceptor,
 } from "./camera"
 export { attachZoomPan, type ZoomPanOptions, type WheelAction } from "./zoom-pan"
+export {
+  attachRangeZoom,
+  clampRange,
+  type Range,
+  type RangeLimits,
+  type RangeZoom,
+  type RangeZoomOptions,
+  type RangeZoomByOptions,
+} from "./range-zoom"
 
 // Input
 export {
