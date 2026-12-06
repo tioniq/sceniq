@@ -477,6 +477,19 @@ npm run size             # build, then the gzip size of typical imports, against
 npm run bench            # ShapeBatch against one view per tile, and a pan over six layers, in Chromium (needs Playwright)
 ```
 
+### Publishing
+
+npm releases are published by hand (`npm run run:publish:npm`, which builds, lints, tests and checks the
+package first). JSR releases are published by GitHub Actions: pushing a version tag (`git tag v0.1.1 && git
+push origin v0.1.1`) runs [`.github/workflows/publish-jsr.yml`](.github/workflows/publish-jsr.yml), which
+checks that `jsr.json` has the tag's version and runs `npx jsr publish`, signed in with the workflow's GitHub
+OIDC token (no secret to store). Bump `version` in `package.json` and `jsr.json` together before tagging.
+
+One-time setup, before the first tag: on jsr.io, create the package `@tioniq/sceniq` in the `@tioniq` scope
+if it is not there yet ([jsr.io/new](https://jsr.io/new)), then on
+[jsr.io/@tioniq/sceniq](https://jsr.io/@tioniq/sceniq) open **Settings** and, under **GitHub repository**,
+link it to `tioniq/sceniq`. A scope admin has to do it; until then the workflow's publish is refused.
+
 ## License
 
 [MIT](LICENSE)

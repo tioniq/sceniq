@@ -1,0 +1,36 @@
+# Publishes the package to JSR (https://jsr.io/@tioniq/sceniq) when a version tag such as v0.1.1 is
+# pushed. It signs in with GitHub's OIDC token, so no secret is stored; the package must be linked to
+# this repository once on jsr.io (see "Publishing" in README.md).
+name: Publish to JSR
+
+on:
+  push:
+    tags:
+      - "v*"
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Check that jsr.json has the tag's version
+        run: |
+          version="$(node -p "require('./jsr.json').version")"
+          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
+            echo "::error file=jsr.json::jsr.json has version $version, but the tag is $GITHUB_REF_NAME"
+            exit 1
+          fi
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Publish
+        run: npx --yes jsr publish
