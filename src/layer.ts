@@ -34,6 +34,13 @@ export interface LayerOptions {
    *   layer changed. For a cheap layer, it saves the copy on every frame.
    */
   readonly bitmap?: LayerBitmapMode
+  /**
+   * A rectangle of the surface, in CSS pixels from its top-left, outside which the layer neither
+   * paints nor takes pointer input: the body under a fixed header, a panel's inside. Null or absent:
+   * the whole surface. A variable is followed. Combine it with the surface's layer option `scroll`
+   * (see {@link CreateLayerOptions.scroll}) for a scrolled region.
+   */
+  readonly clip?: VarOrVal<RectBounds | null>
 }
 
 /** How a layer reaches its surface; see {@link LayerOptions.bitmap}. */
@@ -103,6 +110,7 @@ export class Layer implements IDisposable {
   private _bitmapBlank = true
   /** The layer had to paint again the last time the surface drew it. */
   private _repaintedLastTime = false
+  private readonly _clip: VarOrVal<RectBounds | null> | undefined
 
   constructor(
     canvas: Surface,
@@ -113,6 +121,13 @@ export class Layer implements IDisposable {
     this._canvas = canvas
     this._skipOffscreenLayout = options?.skipOffscreenLayout ?? false
     this._bitmapMode = options?.bitmap ?? "auto"
+    this._clip = options?.clip
+  }
+
+  /** The rectangle the layer is clipped to, in the surface's CSS pixels; null when it is not clipped. */
+  get clip(): RectBounds | null {
+    const clip = this._clip
+    return (isVariableOf<RectBounds | null>(clip) ? clip.value : clip) ?? null
   }
 
   get name(): string {
@@ -402,11 +417,43 @@ export class Layer implements IDisposable {
       context: this.context,
       visibleBounds: LayoutContext.create(this.context).screenBounds,
     }
-    let drewCount = 0
     // Every view puts the transform back after itself, but each translate-and-back rounds in the
     // canvas's single-precision transform; over the frames of an animation that adds up to a visible
     // drift (pictures no longer pixel-aligned). The frame starts and ends on the same transform.
     const frameTransform = context.getTransform()
+    const clip = this.clip
+    if (clip) {
+      if (clip.width <= 0 || clip.height <= 0) {
+        for (const component of drawables) {
+          component.dirty = false
+          component.drewLastFrame = false
+        }
+        return 0
+      }
+      const dpr = this._canvas.dpr.value
+      context.save()
+      context.setTransform(dpr, 0, 0, dpr, 0, 0)
+      context.beginPath()
+      context.rect(clip.x, clip.y, clip.width, clip.height)
+      context.clip()
+      context.setTransform(frameTransform)
+    }
+    try {
+      return this._paintComponents(context, frameTransform, shouldDrawContext)
+    } finally {
+      if (clip) {
+        context.restore()
+      }
+    }
+  }
+
+  private _paintComponents(
+    context: CanvasRenderingContext2D,
+    frameTransform: DOMMatrix,
+    shouldDrawContext: ShouldDrawContext
+  ): number {
+    const drawables = this._components
+    let drewCount = 0
     for (let i = 0; i < drawables.length; i++) {
       const component = drawables[i]
       component.dirty = false
@@ -462,6 +509,15 @@ export class Layer implements IDisposable {
 
   /** @internal Called by the surface with pointer input. */
   handleMouseAction(action: PointerActionEvent): boolean {
+    const clip = this.clip
+    if (clip && action.type !== "leave") {
+      const dpr = this._canvas.dpr.value
+      const x = action.viewportPosition.x / dpr
+      const y = action.viewportPosition.y / dpr
+      if (x < clip.x || y < clip.y || x >= clip.x + clip.width || y >= clip.y + clip.height) {
+        return false
+      }
+    }
     this._sortIfNeeded()
     // A handler may add or remove components (a hover change disposing overlays), so walk a snapshot.
     const components = this._components.slice()

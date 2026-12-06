@@ -12,6 +12,7 @@ import { type AnimationInterpolator, animationInterpolators } from "./animation/
 import { Camera } from "./camera"
 import { setCanvasPixelRatio } from "./device/canvas-ratio"
 import { Point } from "./geo/point"
+import type { RectBounds } from "./graphics/rect-bounds"
 import { Size } from "./geo/size"
 import type { KeyboardObserver } from "./input/keyboard-observer"
 import type { PointerActionEvent } from "./input/pointer-action-event"
@@ -37,6 +38,13 @@ export interface CreateLayerOptions extends LayerOptions {
   /** Whether the layer follows the surface's camera (default) or stays fixed in screen space. */
   attachCamera?: boolean
   name?: string
+  /**
+   * Shifts the layer's content by this much, in CSS pixels, before the camera (if any): content at
+   * `(x, y)` is drawn at `(x - scroll.x, y - scroll.y)` on the surface. Pointer positions follow, so hit
+   * testing keeps working. With `clip`, this makes a scrolled region under a fixed header: a variable
+   * here, eased with `chase`, scrolls it. Default no shift.
+   */
+  scroll?: VarOrVal<Point>
 }
 
 /**
@@ -188,6 +196,7 @@ export class Surface implements IDisposable {
     const layer = new Layer(this, context, layerName, {
       skipOffscreenLayout: options?.skipOffscreenLayout,
       bitmap: options?.bitmap,
+      clip: options?.clip,
     })
     shareZoomLevels(canvas, this._zoomLevels)
     setCanvasPixelRatio(canvas, this._dpr)
@@ -206,27 +215,44 @@ export class Surface implements IDisposable {
         layer.invalidateForce()
       })
       .disposeWith(layerData.subscriptions)
-    if (options?.attachCamera ?? true) {
-      this._camera.onMatrixChanged
-        .subscribe(matrix => {
-          context.setTransform(matrix)
-        })
-        .disposeWith(layerData.subscriptions)
-      context.setTransform(this._camera.matrix)
-
-      this._size
-        .subscribeSilent(() => {
-          context.setTransform(this._camera.matrix)
-        })
-        .disposeWith(layerData.subscriptions)
-    } else {
-      // A canvas resize resets its transform, so the DPR scale is set again after every resize.
-      const applyDpr = () => {
-        const dpr = this._dpr.value
-        context.setTransform(dpr, 0, 0, dpr, 0, 0)
+    const scroll = options?.scroll
+    const attachCamera = options?.attachCamera ?? true
+    // A canvas resize resets its transform, so it is set again after every resize.
+    const applyTransform = () => {
+      const offset = isVariableOf<Point>(scroll) ? scroll.value : scroll
+      const dpr = this._dpr.value
+      // The scroll offset goes in front of the layer's own transform, in device pixels.
+      const dx = offset ? -offset.x * dpr : 0
+      const dy = offset ? -offset.y * dpr : 0
+      if (attachCamera) {
+        const m = this._camera.matrix
+        if (dx === 0 && dy === 0) {
+          context.setTransform(m)
+        } else {
+          context.setTransform(m.a, m.b, m.c, m.d, m.e + dx, m.f + dy)
+        }
+      } else {
+        context.setTransform(dpr, 0, 0, dpr, dx, dy)
       }
-      this._dpr.subscribe(applyDpr).disposeWith(layerData.subscriptions)
-      this._size.subscribeSilent(applyDpr).disposeWith(layerData.subscriptions)
+    }
+    if (attachCamera) {
+      this._camera.onMatrixChanged.subscribe(applyTransform).disposeWith(layerData.subscriptions)
+      applyTransform()
+    } else {
+      this._dpr.subscribe(applyTransform).disposeWith(layerData.subscriptions)
+    }
+    this._size.subscribeSilent(applyTransform).disposeWith(layerData.subscriptions)
+    if (isVariableOf<Point>(scroll)) {
+      scroll
+        .subscribeSilent(() => {
+          applyTransform()
+          layer.invalidateForce()
+        })
+        .disposeWith(layerData.subscriptions)
+    }
+    const clip = options?.clip
+    if (isVariableOf<RectBounds | null>(clip)) {
+      clip.subscribeSilent(() => layer.invalidateForce()).disposeWith(layerData.subscriptions)
     }
     this._layers.push(layerData)
     this._layers.sort((a, b) => a.order - b.order)
