@@ -149,8 +149,11 @@ export interface ThemeVarOptions<T> {
  * A variable holding `read()`, read again whenever the theme may have changed: the system's colour
  * scheme (`prefers-color-scheme`) or the root element's `class`, `style` or `data-theme`, as a dark
  * mode switch sets them. It watches only while something is subscribed (a view bound to it, a
- * `subscribe`, `startPersistent`), so it needs no disposing; unwatched, each read of `value` calls
- * `read` afresh. Without a DOM it simply holds `read()`.
+ * `subscribe`, `startPersistent()`), so it needs no disposing, and while watched every read is the
+ * value held. Unwatched, a read checks the watched attributes and media queries and returns the last
+ * value while they are as they were, so reading it in a draw loop builds nothing new; a change made
+ * some other way (a stylesheet swapped) is seen only while watched, so keep it subscribed, or call
+ * `startPersistent()`, for as long as it is used. Without a DOM it simply holds `read()`.
  *
  * ```ts
  * const palette = createThemeVar(() => ({ ink: readCssColor("--ink"), rule: readCssColor("--rule") }), {
@@ -160,26 +163,62 @@ export interface ThemeVarOptions<T> {
  */
 export function createThemeVar<T>(read: () => T, options?: ThemeVarOptions<T>): Var<T> {
   const equals = options?.equals ?? ((a: T, b: T) => a === b)
+  const attributes = options?.attributes ?? ["class", "style", "data-theme", "data-color-scheme"]
+  const queries = options?.media ?? ["(prefers-color-scheme: dark)"]
+  const target = () => options?.element ?? globalThis.document?.documentElement
+  /** What the theme depends on, cheap to read: the watched attributes and media queries. */
+  const signature = (): string => {
+    const element = target()
+    let key = ""
+    if (element) {
+      for (const name of attributes) key += `${name}=${element.getAttribute(name) ?? ""};`
+    }
+    const matchMedia = globalThis.matchMedia
+    if (typeof matchMedia === "function") {
+      for (const query of queries) {
+        try {
+          key += matchMedia(query).matches ? "1" : "0"
+        } catch {
+          key += "-"
+        }
+      }
+    }
+    return key
+  }
+  // The last value read and the theme it was read in, so an unwatched read builds nothing new while
+  // the theme stays the same, and a value read again that equals the last keeps the last.
+  let cached: { value: T; signature: string } | null = null
+  const readCached = (force: boolean): T => {
+    const key = signature()
+    if (!force && cached && cached.signature === key) {
+      return cached.value
+    }
+    const value = read()
+    if (cached && equals(cached.value, value)) {
+      cached = { value: cached.value, signature: key }
+      return cached.value
+    }
+    cached = { value, signature: key }
+    return value
+  }
   return createFuncVar<T>(
     variable => {
       const update = () => {
-        variable.value = read()
+        // A watched change reads again even when the attributes look the same (a stylesheet swapped by a script).
+        variable.value = readCached(true)
       }
       update()
       const cleanups: (() => void)[] = []
-      const element = options?.element ?? globalThis.document?.documentElement
+      const element = target()
       const Observer = globalThis.MutationObserver
       if (element && typeof Observer === "function") {
         const observer = new Observer(update)
-        observer.observe(element, {
-          attributes: true,
-          attributeFilter: [...(options?.attributes ?? ["class", "style", "data-theme", "data-color-scheme"])],
-        })
+        observer.observe(element, { attributes: true, attributeFilter: [...attributes] })
         cleanups.push(() => observer.disconnect())
       }
       const matchMedia = globalThis.matchMedia
       if (typeof matchMedia === "function") {
-        for (const query of options?.media ?? ["(prefers-color-scheme: dark)"]) {
+        for (const query of queries) {
           try {
             const list = matchMedia(query)
             if (typeof list?.addEventListener === "function") {
@@ -197,7 +236,7 @@ export function createThemeVar<T>(read: () => T, options?: ThemeVarOptions<T>): 
         },
       }
     },
-    read,
+    () => readCached(false),
     equals,
   )
 }

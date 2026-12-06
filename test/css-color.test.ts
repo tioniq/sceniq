@@ -84,6 +84,29 @@ describe("createThemeVar", () => {
     expect(theme.value).toBe("light")
   })
 
+  it("unwatched, builds nothing new while the theme stays, and keeps an equal value", () => {
+    let reads = 0
+    const theme = createThemeVar(
+      () => {
+        reads++
+        return { dark: document.documentElement.classList.contains("dark") }
+      },
+      { equals: (a, b) => a.dark === b.dark },
+    )
+    const first = theme.value
+    expect(theme.value).toBe(first)
+    expect(theme.value).toBe(first)
+    expect(reads).toBe(1)
+    document.documentElement.classList.add("dark")
+    const dark = theme.value
+    expect(dark).toEqual({ dark: true })
+    expect(reads).toBe(2)
+    // A class change that leaves the theme as it was gives the same object back.
+    document.documentElement.classList.add("compact")
+    expect(theme.value).toBe(dark)
+    expect(reads).toBe(3)
+  })
+
   it("reads again when the system colour scheme changes", () => {
     const listeners: (() => void)[] = []
     let dark = false
