@@ -5,6 +5,37 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.0] - 2026-12-06
+
+### Added
+
+- **`attachRangeZoom(scene, range, options)`**: zoom and pan along one axis by driving a `{ start, end }`
+  variable instead of the camera, for time charts and timelines that draw in a screen-fixed layer. Wheel zoom
+  about the pointer, eased (`timeConstant`), with trackpad deltas in proportion; drag pan with an inertial glide;
+  sideways swipes and Shift+wheel pan; pinch; `+`/`-` keys; `bounds`, `minSpan` and `maxSpan`, values or
+  variables; `shouldPanStart` and `shouldHandleWheel` filters; reduced motion turns easing and glides into jumps.
+  The returned `RangeZoom` has `zoomBy`, `panBy`, `setRange(range, animate)`, `fit`, `stop`, `valueAt`,
+  `pixelOf`, `goal`, `animating` and a `dragging` variable. `clampRange(range, limits)` applies the same limits.
+- **`chase(variable, options)`**: a value that follows a goal with a time constant, exponentially or as a
+  critically damped spring (`mode`). A new goal mid-flight turns the value from where it is, at its speed,
+  instead of starting over as `tween` does. Holds the frame loop only while moving, lands exactly, jumps for
+  reduced motion; numbers and `Point`s by themselves, other values through `vector`.
+- **Clipped and scrolled layers.** The layer options `clip` (a `RectBounds` in the surface's CSS pixels) and
+  `scroll` (a `Point`), each a value or a variable: a layer paints and takes pointer input only inside its clip,
+  and its content is shifted by its scroll, hit testing included. A fixed header over a scrolled body needs no
+  second surface. `layer.clip` reads the rectangle.
+- **Colours from CSS.** `resolveCssColor` and `readCssColor` turn any CSS colour (`oklch()`, `color-mix()`,
+  `var(--x)`, a custom property's name, `currentColor`) into a `Color` or an `rgba()` string a canvas takes, and
+  degrade to hex and `rgb()` parsing and a fallback without a DOM. `createThemeVar(read)` and
+  `createCssColorVar(color)` are variables read again when `prefers-color-scheme` or the root element's `class`,
+  `style` or `data-theme` changes, watching only while subscribed.
+- `Color.toRgbaString()`.
+
+### Changed
+
+- The chart demo drives its range with `attachRangeZoom`.
+- Size budgets: `Scene` alone is 16.2 kB gzipped (was 15.9) and everything 48.6 kB (was 44.4).
+
 ## [0.1.3] - 2026-12-06
 
 ### Changed
@@ -81,5 +112,8 @@ The first release.
 - **Entry points.** `@tioniq/sceniq`, `@tioniq/sceniq/svg` (SVG parsing and drawing) and
   `@tioniq/sceniq/react` (`useScene`, `<SceneCanvas>`); ESM and CommonJS with types, tree-shakeable.
 
+[0.2.0]: https://github.com/tioniq/sceniq/releases/tag/v0.2.0
+[0.1.3]: https://github.com/tioniq/sceniq/releases/tag/v0.1.3
+[0.1.2]: https://github.com/tioniq/sceniq/releases/tag/v0.1.2
 [0.1.1]: https://github.com/tioniq/sceniq/releases/tag/v0.1.1
 [0.1.0]: https://github.com/tioniq/sceniq/releases/tag/v0.1.0
