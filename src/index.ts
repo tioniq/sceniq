@@ -194,6 +194,7 @@ export {
   type Easing,
 } from "./animation/tween"
 export { prefersReducedMotion } from "./animation/reduced-motion"
+export { chase, type Chase, type ChaseOptions, type ChaseMode, type ChaseVector } from "./animation/chase"
 
 // Many small objects
 export {
