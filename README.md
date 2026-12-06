@@ -52,7 +52,7 @@ the JSR package has the core and `/svg`).
 
 The package is tree-shakeable ESM and CommonJS with types for both. Minified and gzipped (peers excluded,
 `npm run size`): `Scene` alone 16 kB, a typical app (scene, shapes, text, paths, zoom-pan) 25 kB, `placeLabels`
-alone 2 kB, everything 49 kB; `/svg` 11 kB and `/react` 16 kB, the scene included.
+alone 2 kB, everything 51 kB; `/svg` 11 kB and `/react` 16 kB, the scene included.
 
 ## Quick start
 
@@ -320,21 +320,45 @@ Measured with `npm run bench` (headless Chromium, 1280 × 800, device pixel rati
 The uncached figure is what the first frame at a new zoom step costs, and every frame while items change
 when zoomed out that far.
 
+### Paths and SVG path data
+
+`PathView` draws a list of `PathCommand`s (`M`, `L`, `Q`, `C`, `Z`, absolute): build one with `polylinePath`,
+`quadraticPath` or `cubicPath`, or parse SVG path data with `parsePathData`.
+
+```typescript
+const path = parsePathData("M10 10 h80 a10 10 0 0 1 10 10 v40 q0 20 -20 20 z")
+layer.add(new PathView({ path, strokeColor: "#555", lineDash: [4, 3] }))
+const box = polylinesBounds(flattenPath(path))           // and pathStart, pathEnd, distanceToPolylines
+```
+
+- `parsePathData` reads the whole grammar: `M L H V C S Q T A Z`, absolute and relative, repeated parameters
+  without the letter, numbers such as `1e-3`, `.5.5` and `-1-2`, and packed arc flags. `H`/`V` become lines,
+  `S`/`T` curves with the reflected control point, and arcs cubic curves (a quarter turn each at most).
+  Data with an error is used up to the error, as browsers do.
+- A `PathView` off screen costs next to nothing: its bounds come from the path flattened once per path value,
+  it is not drawn, and on a layer with `skipOffscreenLayout` it is not even laid out. On screen the canvas
+  strokes and dashes the whole path, the parts beyond the screen too, so a very long dashed curve seen close
+  up costs in proportion to its full length at that zoom; split such a curve if that shows.
+
 ### Input
 
 - Views: `onClick`, `hovered` and `pressed` variables, `hoverScale`, `hoverCursor`, `hittable`, `enabled`.
   Hit testing follows the view's scale and rotation and its parents'. `PathView` is hit along its stroke,
   with a tolerance in screen pixels; a `RoundedRectangleView` with `onClick` or `hoverCursor` is hit inside its
   rounded corners. A custom `hitTest` gets the view's laid-out `localBounds`. A press that moves more than
-  `clickSlop` CSS pixels (scene option, default 5) is not a click.
+  `clickSlop` CSS pixels (scene option, default 5) is not a click. The click event's `pointerType` says what
+  clicked (`"mouse"`, `"touch"` or `"pen"`), so a tap can open a sheet where a click opens a popover; a
+  `ShapeBatch` item click has it too.
 - `scene.pointerObserver`: `onPointerDown`, `onPointerMove`, `onPointerUp`, `onWheel`… with positions in CSS
   pixels, pointer ids and types, and per-pointer movement. Only the primary pointer reaches views; a second
   finger starts a gesture.
 - `scene.keyboardObserver`: `onKeyDown`, `onKeyUp`. Nothing is prevented unless a handler calls
   `event.preventDefault()`, so Tab and browser shortcuts keep working on a focused canvas.
 - `attachZoomPan(scene, surface, options)`: drag to pan (it carries on outside the canvas), pinch,
-  `wheel: "pan" | "zoom"`, `ctrlWheel`, `minZoom`, `maxZoom`, `keys`, and `shouldPanStart` /
-  `shouldHandleWheel` to leave some presses to your own handlers. Optional: `inertia: true` (a drag released
+  `wheel: "pan" | "zoom"`, `ctrlWheel`, `minZoom`, `maxZoom`, `bounds` and `keepInView` (see the camera's pan
+  limits below), `keys`, and `shouldPanStart` / `shouldHandleWheel` to leave some presses to your own
+  handlers. `shouldPanStart(event, world)` gets the pointer event and the pressed point in world units, so it can
+  hit-test your content: `shouldPanStart: (_, world) => !nodes.some(n => n.bounds.contains(world))`. Optional: `inertia: true` (a drag released
   while moving glides on and slows down) and `doubleClickZoom: true` (double-click or double-tap zooms in about
   the pointer, Shift zooms out). Touching the view stops a glide or a camera animation. While a drag pans, views'
   hover stays where it was (`scene.holdHover()`), so the highlight does not run across everything the drag
@@ -395,6 +419,26 @@ camera.addZoomInterceptor(createMinMaxZoomInterceptor(0.1, 10))
 Every way of zooming respects the zoom interceptors (`attachZoomPan`'s `minZoom` and `maxZoom`): `zoom`,
 `zoomTo`, `setMatrix`, the animations and `fitBounds`.
 
+**Pan limits.** Pan interceptors keep the camera from losing the content. They are checked after every change
+of the matrix, whatever made it: a drag, a wheel pan, a pinch, an inertial glide (which stops at the edge),
+every step of `flyTo`, `fitBounds` or `panCenterToAnimated`, and `setMatrix`. An animation computes each step
+from its start and end, so a step held at the edge does not throw the others off, and it ends inside the limits.
+
+```typescript
+attachZoomPan(scene, surface, { bounds: contentBounds, keepInView: 80 })   // the simple way
+camera.addPanInterceptor(createBoundsPanInterceptor(contentBounds, 80))     // the same, by hand
+camera.addPanInterceptor(({ translation }) =>                               // your own rule: never past
+  new Point(Math.min(translation.x, 0), translation.y))                     // the world's left edge (x 0)
+camera.applyPanLimits()                                                     // after the limits change
+```
+
+`createBoundsPanInterceptor(bounds, keepInView)` keeps at least `keepInView` CSS pixels of `bounds` (world
+units, a value or a variable) on screen along each axis, or all of it where it is smaller. The default,
+`Infinity`, keeps the content wholly in view while it fits and covering the screen when it does not. With
+`attachZoomPan`'s `bounds` a changed variable and a resize apply the limit again by themselves; with your own
+interceptor call `camera.applyPanLimits()` when what it depends on changes. Correcting the matrix in
+`onMatrixChanged` is no longer needed.
+
 ### One-axis zoom: `attachRangeZoom`
 
 The camera zooms both axes together. A time chart or a timeline zooms only its time axis, so it does not use the
@@ -420,6 +464,9 @@ zoom.fit()                                                 // show all of bounds
 - The wheel zooms about the value under the pointer, eased with `timeConstant` (default 90 ms); ticks that
   arrive while it moves add to where it is going. A trackpad's small deltas zoom in proportion
   (`wheelZoom: { speed, pinchBoost }`, as for `attachZoomPan`). Ctrl+wheel and trackpad pinches zoom too.
+  The zoom for a wheel delta of `d` pixels is `2^(d × speed)`, so a step of a given factor per mouse tick
+  (100 pixels in most browsers) is `speed = log2(factor) / 100`: ×1.25 a tick is `Math.log2(1.25) / 100`,
+  about 0.0032; the default, 0.002, is ×1.15 a tick.
 - A sideways swipe (`swipe`, on by default) and Shift+wheel (`shiftWheel: "pan"`) pan; `shiftWheel: "none"`
   leaves Shift+wheel to you, for scrolling rows vertically.
 - A drag pans and, released while moving, glides on (`inertia`, on by default); two fingers pinch-zoom and pan
@@ -427,12 +474,33 @@ zoom.fit()                                                 // show all of bounds
 - `bounds`, `minSpan` and `maxSpan` (values or variables) limit every change, the commands' too; a changed limit
   applies at once. `clampRange(range, limits)` is the same rule for your own code.
 - `shouldPanStart` and `shouldHandleWheel` leave presses and wheel events to other handlers, as in
-  `attachZoomPan`. `dragging` is a variable, for a grab cursor; `goal` is where an eased change is going.
+  `attachZoomPan`. `shouldPanStart(event, value)` gets the pointer event (`viewportPosition` in CSS pixels from
+  the canvas) and the range's value under the pointer, so a press on a mark can select it instead of panning:
+  `shouldPanStart: (e, value) => markAt(value, e.viewportPosition.y) === null`. `dragging` is a variable, for a
+  grab cursor; `goal` is where an eased change is going.
 - For a user who prefers reduced motion, eased zooms, flights and glides are jumps (`ignoreReducedMotion`).
 - `axis: "y"` drives a vertical range instead.
 
 The range variable is read back at every step, so writing it yourself (a new data set) is fine. The chart demo
 uses it.
+
+Rows that scroll across the axis (a timeline's lanes, dragged up and down while the years pan sideways) are a
+pointer handler of your own beside it, writing a scroll variable through a `chase`: `jump` follows the finger
+exactly, `set` eases a wheel or a key, and the rows draw in a layer with that `scroll` and a `clip`.
+
+```typescript
+const scrollY = createVar(0)
+const rows = chase(scrollY, { timeConstant: 70 })
+const clampScroll = (y: number) => Math.min(maxScroll(), Math.max(0, y))
+scene.pointerObserver.onPointerMove.subscribe(e => {
+  if (zoom.dragging.value) rows.jump(clampScroll(scrollY.value - e.movement.y))   // with the drag
+})
+scene.pointerObserver.onWheel.subscribe(e => {
+  if (!e.shiftKey) return                                    // with shiftWheel: "none"
+  e.preventDefault()
+  rows.set(clampScroll(rows.goal + e.delta.y))               // eased
+})
+```
 
 ### Theme colours from CSS
 
@@ -459,7 +527,9 @@ new PathView({ strokeColor: accent, … })                   // repaints when th
 - `createThemeVar(read, options)` reads again when `prefers-color-scheme` changes or when the root element's
   `class`, `style`, `data-theme` or `data-color-scheme` changes (`attributes`, `media`, `element` to change
   what is watched). It watches only while subscribed (a view bound to it, `startPersistent()`), so it needs no
-  disposing.
+  disposing; keep it subscribed for as long as it is used. Unwatched, a read checks those attributes and media
+  queries and returns the last value while they are unchanged, and a value read again that `equals` the last
+  keeps the last object, so reading it in a draw loop builds nothing new.
 - Without a DOM (plain Node, tests) hex and `rgb()` values are still read; anything else gives the fallback.
 
 ### Export and diagnostics
@@ -484,7 +554,7 @@ built again before each publish).
 | Area | Exports |
 |---|---|
 | Core | `Scene`, `Surface`, `Layer`, `FrameScheduler`, `defaultScheduler`, `LiveObject`, `TimeSlicedQueue` |
-| Camera | `Camera` (`fitBounds`, `flyTo`, `setView`, `cssToWorld`), `attachZoomPan`, `createMinMaxZoomInterceptor`, `attachRangeZoom`, `clampRange` |
+| Camera | `Camera` (`fitBounds`, `flyTo`, `setView`, `cssToWorld`), `attachZoomPan`, `createMinMaxZoomInterceptor`, `addPanInterceptor`, `createBoundsPanInterceptor`, `attachRangeZoom`, `clampRange` |
 | Input | `PointerObserver`, `KeyboardObserver`, `PointerActionEvent`, `pinchStep`, `wheelZoomFactor` |
 | Views | `View`, `Drawable`, `TextView`, `ImageView`, `PathView` (`CurveView`), `RoundedRectangleView`, `LineView`, `HexagonView`, `TriangleView`, `ArrowView`, `ButtonView`, `AsyncView`, `BlurredView`, `StrokeRectangleView` |
 | Level of detail | `CachedView`, `ZoomLevelView`, `LevelOfDetailView`, `LevelOfDetailRegistry` |
@@ -495,7 +565,7 @@ built again before each publish).
 | Animation | `tween`, `chase`, `lerpNumber`, `lerpPoint`, `lerpColor`, `AnimationInterpolator`, `animationInterpolators`, `prefersReducedMotion` |
 | Text | `TextFont`, `wrapText`, `truncateText`, `relayoutAllViews` |
 | Colour | `Color`, `readCssColor`, `resolveCssColor`, `createThemeVar`, `createCssColorVar` |
-| Geometry | `Point`, `Size`, `RectBounds`, `Line`, path helpers (`polylinePath`, `quadraticPath`, `cubicPath`, `flattenPath`, `distanceToPolylines`) |
+| Geometry | `Point`, `Size`, `RectBounds`, `Line`, path helpers (`parsePathData`, `polylinePath`, `quadraticPath`, `cubicPath`, `flattenPath`, `polylinesBounds`, `pathStart`, `pathEnd`, `distanceToPolylines`) |
 | Images | `ImageSource`, `staticImageSource`, `SharedLoads`, `DrawableImage` |
 | `@tioniq/sceniq/svg` | `parseSvg`, `SvgContainerView`, `drawItems`, `itemToRawSvg` |
 | `@tioniq/sceniq/react` | `SceneCanvas`, `useScene` |
