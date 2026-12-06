@@ -1,0 +1,144 @@
+{
+  "name": "@tioniq/sceniq",
+  "version": "0.1.0",
+  "description": "A reactive, retained-mode 2D canvas library: scenes, surfaces, layers and views that redraw on demand when their eventiq variables change, with layout, level of detail, image loading, text and pointer input",
+  "author": {
+    "email": "timoniann@gmail.com",
+    "name": "Tim"
+  },
+  "homepage": "https://github.com/tioniq/sceniq/blob/main/README.md",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/tioniq/sceniq.git"
+  },
+  "bugs": {
+    "url": "https://github.com/tioniq/sceniq/issues"
+  },
+  "license": "MIT",
+  "type": "module",
+  "types": "./dist/index.d.ts",
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.js",
+  "exports": {
+    ".": {
+      "import": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "require": {
+        "types": "./dist/index.d.cts",
+        "default": "./dist/index.cjs"
+      }
+    },
+    "./svg": {
+      "import": {
+        "types": "./dist/svg/index.d.ts",
+        "default": "./dist/svg/index.js"
+      },
+      "require": {
+        "types": "./dist/svg/index.d.cts",
+        "default": "./dist/svg/index.cjs"
+      }
+    },
+    "./react": {
+      "import": {
+        "types": "./dist/react/index.d.ts",
+        "default": "./dist/react/index.js"
+      },
+      "require": {
+        "types": "./dist/react/index.d.cts",
+        "default": "./dist/react/index.cjs"
+      }
+    },
+    "./package.json": "./package.json"
+  },
+  "typesVersions": {
+    "*": {
+      "svg": [
+        "./dist/svg/index.d.ts"
+      ],
+      "react": [
+        "./dist/react/index.d.ts"
+      ]
+    }
+  },
+  "files": [
+    "dist",
+    "CHANGELOG.md"
+  ],
+  "sideEffects": false,
+  "scripts": {
+    "lint": "biome lint ./src",
+    "typecheck": "tsc --noEmit && tsc -p test && tsc -p example",
+    "build": "tsup",
+    "build:watch": "tsup --watch",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:coverage": "vitest run --coverage",
+    "prepublishOnly": "npm run build && npm run lint && npm run test && publint --pack false --strict && attw --pack . && node scripts/size.mjs && npm run docs",
+    "run:publish:npm": "npm publish --access public",
+    "run:publish:jsr": "npx jsr publish",
+    "run:publish": "npm run run:publish:npm && npm run run:publish:jsr",
+    "test:smoke": "npm run build && vitest run test/smoke.test.ts test/packaging.test.ts",
+    "example:dev": "vite --config example/vite.config.ts",
+    "example:build": "vite build --config example/vite.config.ts",
+    "screenshots": "node example/screenshots.mjs",
+    "docs": "typedoc",
+    "check:package": "npm run build && publint --pack false --strict && attw --pack .",
+    "size": "npm run build && node scripts/size.mjs",
+    "bench": "node example/bench.mjs"
+  },
+  "peerDependencies": {
+    "@tioniq/disposiq": "^1.5.1",
+    "@tioniq/eventiq": "^1.4.1",
+    "react": ">=18"
+  },
+  "peerDependenciesMeta": {
+    "react": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@arethetypeswrong/cli": "^0.18.5",
+    "@biomejs/biome": "^2.6.10",
+    "@tioniq/disposiq": "^1.5.1",
+    "@tioniq/eventiq": "^1.4.1",
+    "@types/node": "^25.9.12",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "esbuild": "^0.28.2",
+    "gifenc": "^1.0.3",
+    "happy-dom": "^21.0.4",
+    "publint": "^0.3.25",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "tsup": "^8.5.1",
+    "typedoc": "^0.28.20",
+    "typescript": "^5.9.3",
+    "vite": "^8.4.1",
+    "vitest": "^5.1.2"
+  },
+  "keywords": [
+    "canvas",
+    "canvas2d",
+    "2d",
+    "retained-mode",
+    "scene-graph",
+    "reactive",
+    "layout",
+    "zoom",
+    "pan",
+    "pinch",
+    "level-of-detail",
+    "eventiq",
+    "disposiq",
+    "typescript"
+  ],
+  "private": false,
+  "contributors": [
+    "Tim (https://github.com/Timoniann)"
+  ],
+  "engines": {
+    "node": ">=18"
+  }
+}
