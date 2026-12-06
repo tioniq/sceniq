@@ -25,6 +25,7 @@ export interface FrameSchedulerOptions {
  */
 export class FrameScheduler {
   private readonly _onUpdate = new EventSafeDispatcher<void>()
+  private readonly _onDraw = new EventSafeDispatcher<void>()
   private readonly _reportError = (error: unknown) => this.reportError(error)
   private readonly _actions: (() => void)[] = []
   private readonly _requestFrame: ((callback: () => void) => unknown) | undefined
@@ -59,11 +60,20 @@ export class FrameScheduler {
   }
 
   /**
-   * Raised once per frame, after the actions passed to {@link scheduleUpdate}. Scenes draw here. A
-   * listener that throws is reported to {@link onError} and does not stop the others.
+   * Raised once per frame, after the actions passed to {@link scheduleUpdate} and before
+   * {@link onDraw}: animations, tweens, chases and glides step here, so what they set is drawn in the
+   * same frame. A listener that throws is reported to {@link onError} and does not stop the others.
    */
   get onUpdate(): EventObserver<void> {
     return this._onUpdate
+  }
+
+  /**
+   * Raised once per frame, last, after {@link onUpdate}: scenes draw here, so a frame shows every
+   * change its actions and animations made. A listener that throws is reported to {@link onError}.
+   */
+  get onDraw(): EventObserver<void> {
+    return this._onDraw
   }
 
   /** Whether a frame is requested after every frame: the flag is set, or someone holds the loop. */
@@ -182,6 +192,7 @@ export class FrameScheduler {
       }
     }
     this._onUpdate.dispatch(undefined, this._reportError)
+    this._onDraw.dispatch(undefined, this._reportError)
     this._updating = false
     if (this.autoUpdate && !this._scheduled) {
       this.scheduleUpdate()

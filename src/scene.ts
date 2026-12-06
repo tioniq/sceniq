@@ -146,7 +146,8 @@ export class Scene implements IDisposable {
         this.redraw()
       })
       .disposeWith(this._disposables)
-    this._scheduler.onUpdate.subscribe(() => this._draw()).disposeWith(this._disposables)
+    // Drawn after the frame's updates and animations, so it shows what they set.
+    this._scheduler.onDraw.subscribe(() => this._draw()).disposeWith(this._disposables)
   }
 
   /** The canvas's size in device pixels. */

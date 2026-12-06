@@ -240,6 +240,9 @@ it drawing.
   never overshoots. It holds the frame loop only while moving, lands exactly on the goal, and jumps for reduced
   motion. Numbers and `Point`s move by themselves, anything else through `vector: { toArray, fromArray }`.
 - `scheduler.animate(progress => …, { duration })` calls you once per frame.
+- A frame runs in this order: the actions given to `scheduler.scheduleUpdate(action)`, then `onUpdate` (every
+  `animate`, `tween`, `chase`, camera flight and glide steps here), then `onDraw`, where scenes draw. So what an
+  animation step sets is painted in the same frame; listen to `onUpdate`, not `onDraw`, for your own steps.
 - `scheduler.acquireAutoUpdate()` keeps frames coming until you call the release it returns: for a
   simulation or anything continuous.
 - Easings: `animationInterpolators.linear`, `easeIn`, `easeOut`, `easeInOut`, `bounce`, `overshoot`, or
