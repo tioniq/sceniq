@@ -18,15 +18,20 @@ if (!existsSync(resolve(dist, "index.js"))) {
 
 /** Each case: what a user writes, and the gzip budget in kB. */
 export const cases = [
-  { name: 'import { Scene } from "@tioniq/sceniq"', code: 'export { Scene } from "@tioniq/sceniq"', budget: 16 },
+  { name: 'import { Scene } from "@tioniq/sceniq"', code: 'export { Scene } from "@tioniq/sceniq"', budget: 17 },
   {
     name: "Scene + views + zoom-pan (a typical app)",
     code: 'export { Scene, attachZoomPan, RoundedRectangleView, TextView, PathView, Point, Size } from "@tioniq/sceniq"',
     budget: 25,
   },
+  {
+    name: "Scene + range zoom, chase, theme colours (a time chart)",
+    code: 'export { Scene, attachRangeZoom, chase, createCssColorVar, TextView, PathView } from "@tioniq/sceniq"',
+    budget: 27,
+  },
   { name: "Scene + ShapeBatch", code: 'export { Scene, ShapeBatch } from "@tioniq/sceniq"', budget: 23 },
   { name: "placeLabels alone", code: 'export { placeLabels } from "@tioniq/sceniq"', budget: 3 },
-  { name: 'import * from "@tioniq/sceniq"', code: 'export * from "@tioniq/sceniq"', budget: 46 },
+  { name: 'import * from "@tioniq/sceniq"', code: 'export * from "@tioniq/sceniq"', budget: 50 },
   { name: 'import * from "@tioniq/sceniq/svg"', code: 'export * from "@tioniq/sceniq/svg"', budget: 12 },
   { name: 'import * from "@tioniq/sceniq/react"', code: 'export * from "@tioniq/sceniq/react"', budget: 17 },
 ]

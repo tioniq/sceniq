@@ -31,7 +31,8 @@ out what has to be drawn again, and draws a frame only when something changed.
   (selected, hovered, important, the rest), keeping them off other items' marks.
 - **Input and camera.** Mouse, touch and pen through Pointer Events with pointer capture, two-finger pinch, wheel
   and keyboard zoom and pan, kinetic panning and double-click zoom, `fitBounds` and animated flights, hover and
-  click per view, hit testing that follows scale and rotation, and stroke hit testing for curves.
+  click per view, hit testing that follows scale and rotation, and stroke hit testing for curves. For a time axis,
+  `attachRangeZoom` zooms and pans one axis through a range variable.
 - **Export and diagnostics.** `scene.toBlob({ scale })` draws the scene again at more pixels for a sharp
   picture; `scene.onFrame` and `FrameStatsMonitor` report fps, frame time and the layers that redrew.
 - **Text.** Wrapping with `Intl.Segmenter` (Chinese, Japanese and Thai wrap too), long words broken, right to
@@ -50,8 +51,8 @@ disposables with the library. React is an optional peer, needed only for `@tioni
 the JSR package has the core and `/svg`).
 
 The package is tree-shakeable ESM and CommonJS with types for both. Minified and gzipped (peers excluded,
-`npm run size`): `Scene` alone 15 kB, a typical app (scene, shapes, text, paths, zoom-pan) 24 kB, `placeLabels`
-alone 2 kB, everything 44 kB; `/svg` 11 kB and `/react` 16 kB, the scene included.
+`npm run size`): `Scene` alone 16 kB, a typical app (scene, shapes, text, paths, zoom-pan) 25 kB, `placeLabels`
+alone 2 kB, everything 49 kB; `/svg` 11 kB and `/react` 16 kB, the scene included.
 
 ## Quick start
 
@@ -128,7 +129,7 @@ npm run example:build    # a static site in example/dist
 | [![Node graph](docs/screenshots/graph.png)](example/graph/main.ts) | **[Node graph](example/graph/main.ts)**: 500 nodes and about 700 curved edges in a live force layout. Hover lights up a node's neighbours, click selects and centres it, drag moves it; labels appear by level of detail. `PathView`, derived variables, `attachZoomPan`, hit testing. |
 | [![50k-shape map](docs/screenshots/map.png)](example/map/main.ts) | **[50k-shape map](example/map/main.ts)**: a procedural island of 50,000 tiles in one `ShapeBatch`: drawn through a spatial grid, glyphs over large tiles, a bitmap when far out; hover outlines a tile, a click recolours it. Landmarks build their illustrations on demand, and a minimap (a second surface) follows the camera. `ShapeBatch`, `LevelOfDetailView`, `skipOffscreenLayout`. |
 | [![Overview of the map](docs/screenshots/map-overview.png)](example/map/main.ts) | **The same map zoomed out**: all 50,000 tiles on screen. The top bar's frame counter reads *idle*: nothing is drawn until something moves. |
-| [![Time-series chart](docs/screenshots/chart.png)](example/chart/main.ts) | **[Time-series chart](example/chart/main.ts)**: three years of daily data. The visible range is one variable; lines, grid, tick labels, crosshair and tooltip derive from it. The legend is a `LinearLayout` of clickable rows. |
+| [![Time-series chart](docs/screenshots/chart.png)](example/chart/main.ts) | **[Time-series chart](example/chart/main.ts)**: three years of daily data. The visible range is one variable, driven by `attachRangeZoom`; lines, grid, tick labels, crosshair and tooltip derive from it. The legend is a `LinearLayout` of clickable rows. |
 | [![Text playground](docs/screenshots/text.png)](example/text/main.tsx) | **[Text playground](example/text/main.tsx)**: wrapping widths, alignment, right-to-left Hebrew and Arabic, Japanese and Chinese without spaces, long words, line limits and ellipsis, edited live. Built with React and `<SceneCanvas>`. |
 | [![Animations](docs/screenshots/animation.png)](example/animation/main.ts) | **[Animations](example/animation/main.ts)**: about sixty objects moved by `tween`: the interpolators side by side, waves of scale, rotation and colour, an overshooting entrance, procedurally drawn planets. |
 
@@ -159,6 +160,33 @@ Scene        owns the <canvas>: size, device pixel ratio, pointer and keyboard i
   instead, and a layer that drew nothing is not copied at all. `bitmap: "always"` keeps a layer in its bitmap
   (for views that erase or blend with what lies below them); `bitmap: "never"` paints a cheap layer straight
   into the surface every time.
+
+### Clipped and scrolled layers
+
+A layer can be limited to a rectangle of its surface and shifted by a scroll offset: `clip` (a `RectBounds` in
+the surface's CSS pixels, or a variable of one) stops it painting and taking pointer input outside, and `scroll`
+(a `Point` in CSS pixels, or a variable) moves its content up and left by that much. Hit testing follows the
+scroll. Together they make a fixed header over a scrolled body, on one surface:
+
+```typescript
+const scrollY = createVar(0)
+const scroll = scrollY.map(y => new Point(0, y))
+const body = cssSize.map(s => new RectBounds(0, HEADER, s.width, Math.max(0, s.height - HEADER))) // CSS pixels
+const rows = surface.createLayer(0, { attachCamera: false, clip: body, scroll })   // drawn as if not scrolled
+const header = surface.createLayer(1, { attachCamera: false })                     // stays put
+
+const scroller = chase(scrollY, { timeConstant: 70 })                              // eased scrolling
+scene.pointerObserver.onWheel.subscribe(e => {
+  if (!e.shiftKey) return
+  e.preventDefault()
+  scroller.set(Math.min(maxScroll(), Math.max(0, scroller.goal + e.delta.y)))
+})
+```
+
+Rows draw at their own `y` (from `HEADER` down, unscrolled); changing `scrollY` repaints only the `rows` layer.
+On a camera layer the scroll is applied on screen, in front of the camera. A second surface placed by `rect`
+(`scene.createSurface({ rect })`) is the other way to cut out a region, with a camera of its own; it costs one
+more bitmap.
 
 ### Views and variables
 
@@ -205,6 +233,12 @@ it drawing.
   themselves, anything else with a `lerp`. A new tween of the same variable takes over from where it is.
   For a user whose system asks for reduced motion, tweens and camera animations jump to their end
   (`ignoreReducedMotion: true` for a change that is not motion).
+- `chase(variable, { timeConstant, mode })` makes a variable follow a goal: `handle.set(goal)` can be called
+  at any moment (every wheel tick, every pointer move) and the value turns toward the new goal from where it is,
+  at the speed it has, instead of starting over as a tween would. `mode: "exponential"` (default) covers about
+  63% of the distance per time constant; `"critical"` is a critically damped spring that starts from rest and
+  never overshoots. It holds the frame loop only while moving, lands exactly on the goal, and jumps for reduced
+  motion. Numbers and `Point`s move by themselves, anything else through `vector: { toArray, fromArray }`.
 - `scheduler.animate(progress => …, { duration })` calls you once per frame.
 - `scheduler.acquireAutoUpdate()` keeps frames coming until you call the release it returns: for a
   simulation or anything continuous.
@@ -361,6 +395,73 @@ camera.addZoomInterceptor(createMinMaxZoomInterceptor(0.1, 10))
 Every way of zooming respects the zoom interceptors (`attachZoomPan`'s `minZoom` and `maxZoom`): `zoom`,
 `zoomTo`, `setMatrix`, the animations and `fitBounds`.
 
+### One-axis zoom: `attachRangeZoom`
+
+The camera zooms both axes together. A time chart or a timeline zooms only its time axis, so it does not use the
+camera: it keeps the visible stretch of time in a variable, draws in screen-fixed layers (`attachCamera: false`)
+from that variable, and lets `attachRangeZoom` drive it.
+
+```typescript
+const range = createVar({ start: 0, end: 365 })            // days on show
+const zoom = attachRangeZoom(scene, range, {
+  bounds: { start: 0, end: 1095 },                         // never beyond the data
+  minSpan: 14,                                             // nor narrower than two weeks
+  pixels: plot.map(p => ({ start: p.left, end: p.left + p.width })), // where the range is drawn
+  shouldPanStart: e => insidePlot(e.viewportPosition),
+})
+const xOf = (day: number) => zoom.pixelOf(day)             // or your own arithmetic on range.value
+
+zoom.zoomBy(2)                                             // in, about the middle, eased
+zoom.panBy(-30)                                            // a month back, eased
+zoom.setRange({ start: 700, end: 800 }, true)              // fly there
+zoom.fit()                                                 // show all of bounds
+```
+
+- The wheel zooms about the value under the pointer, eased with `timeConstant` (default 90 ms); ticks that
+  arrive while it moves add to where it is going. A trackpad's small deltas zoom in proportion
+  (`wheelZoom: { speed, pinchBoost }`, as for `attachZoomPan`). Ctrl+wheel and trackpad pinches zoom too.
+- A sideways swipe (`swipe`, on by default) and Shift+wheel (`shiftWheel: "pan"`) pan; `shiftWheel: "none"`
+  leaves Shift+wheel to you, for scrolling rows vertically.
+- A drag pans and, released while moving, glides on (`inertia`, on by default); two fingers pinch-zoom and pan
+  (`pinch`); `+` and `-` zoom (`keys`). A press ends any motion.
+- `bounds`, `minSpan` and `maxSpan` (values or variables) limit every change, the commands' too; a changed limit
+  applies at once. `clampRange(range, limits)` is the same rule for your own code.
+- `shouldPanStart` and `shouldHandleWheel` leave presses and wheel events to other handlers, as in
+  `attachZoomPan`. `dragging` is a variable, for a grab cursor; `goal` is where an eased change is going.
+- For a user who prefers reduced motion, eased zooms, flights and glides are jumps (`ignoreReducedMotion`).
+- `axis: "y"` drives a vertical range instead.
+
+The range variable is read back at every step, so writing it yourself (a new data set) is fine. The chart demo
+uses it.
+
+### Theme colours from CSS
+
+A canvas does not follow the page's stylesheet, so a scene that should match a light and a dark theme reads its
+colours from CSS and reads them again when the theme changes.
+
+```typescript
+readCssColor("--accent")                                   // "rgba(37, 99, 235, 1)": a custom property
+readCssColor("color-mix(in oklch, var(--accent) 30%, transparent)")
+resolveCssColor("oklch(0.7 0.1 200)")                      // a Color (channels 0 to 255), or null
+
+const accent = createCssColorVar("--accent")               // a variable of rgba() strings
+const palette = createThemeVar(() => ({ ink: readCssColor("--ink"), rule: readCssColor("--rule") }), {
+  equals: (a, b) => a.ink === b.ink && a.rule === b.rule,
+})
+new PathView({ strokeColor: accent, … })                   // repaints when the theme changes
+```
+
+- `resolveCssColor` takes any CSS colour, `var(--x)`, `currentColor`, `light-dark()` or a custom property's name
+  alone; custom properties resolve in the styles of `options.element` (default `<html>`). The browser computes the
+  colour; plain `rgb()` and hex results are read exactly, other spaces (`oklch`, `color(srgb …)`) are painted into
+  a one-pixel canvas and read back, which rounds a translucent colour's channels slightly.
+- `readCssColor` gives an `rgba()` string, or `options.fallback` (default black) when the colour cannot be read.
+- `createThemeVar(read, options)` reads again when `prefers-color-scheme` changes or when the root element's
+  `class`, `style`, `data-theme` or `data-color-scheme` changes (`attributes`, `media`, `element` to change
+  what is watched). It watches only while subscribed (a view bound to it, `startPersistent()`), so it needs no
+  disposing.
+- Without a DOM (plain Node, tests) hex and `rgb()` values are still read; anything else gives the fallback.
+
 ### Export and diagnostics
 
 ```typescript
@@ -383,7 +484,7 @@ built again before each publish).
 | Area | Exports |
 |---|---|
 | Core | `Scene`, `Surface`, `Layer`, `FrameScheduler`, `defaultScheduler`, `LiveObject`, `TimeSlicedQueue` |
-| Camera | `Camera` (`fitBounds`, `flyTo`, `setView`, `cssToWorld`), `attachZoomPan`, `createMinMaxZoomInterceptor` |
+| Camera | `Camera` (`fitBounds`, `flyTo`, `setView`, `cssToWorld`), `attachZoomPan`, `createMinMaxZoomInterceptor`, `attachRangeZoom`, `clampRange` |
 | Input | `PointerObserver`, `KeyboardObserver`, `PointerActionEvent`, `pinchStep`, `wheelZoomFactor` |
 | Views | `View`, `Drawable`, `TextView`, `ImageView`, `PathView` (`CurveView`), `RoundedRectangleView`, `LineView`, `HexagonView`, `TriangleView`, `ArrowView`, `ButtonView`, `AsyncView`, `BlurredView`, `StrokeRectangleView` |
 | Level of detail | `CachedView`, `ZoomLevelView`, `LevelOfDetailView`, `LevelOfDetailRegistry` |
@@ -391,9 +492,10 @@ built again before each publish).
 | Labels | `LabelPlacer`, `placeLabels` |
 | Diagnostics | `Scene.onFrame`, `FrameStatsMonitor`, `scene.toBlob`, `scene.toDataURL` |
 | Layout | `Layout`, `LinearLayout`, `HorizontalLayout`, `VerticalLayout`, `Container`, `ViewContainer`, `ViewBox`, `LayoutContext` |
-| Animation | `tween`, `lerpNumber`, `lerpPoint`, `lerpColor`, `AnimationInterpolator`, `animationInterpolators`, `prefersReducedMotion` |
+| Animation | `tween`, `chase`, `lerpNumber`, `lerpPoint`, `lerpColor`, `AnimationInterpolator`, `animationInterpolators`, `prefersReducedMotion` |
 | Text | `TextFont`, `wrapText`, `truncateText`, `relayoutAllViews` |
-| Geometry | `Point`, `Size`, `RectBounds`, `Line`, `Color`, path helpers (`polylinePath`, `quadraticPath`, `cubicPath`, `flattenPath`, `distanceToPolylines`) |
+| Colour | `Color`, `readCssColor`, `resolveCssColor`, `createThemeVar`, `createCssColorVar` |
+| Geometry | `Point`, `Size`, `RectBounds`, `Line`, path helpers (`polylinePath`, `quadraticPath`, `cubicPath`, `flattenPath`, `distanceToPolylines`) |
 | Images | `ImageSource`, `staticImageSource`, `SharedLoads`, `DrawableImage` |
 | `@tioniq/sceniq/svg` | `parseSvg`, `SvgContainerView`, `drawItems`, `itemToRawSvg` |
 | `@tioniq/sceniq/react` | `SceneCanvas`, `useScene` |
@@ -458,7 +560,7 @@ leaves nothing behind: the first scene and everything bound in it are disposed. 
 - **Measured on one machine.** The `ShapeBatch` figures come from headless Chromium on a desktop PC; a browser
   with a GPU-backed canvas draws shapes at a different cost. Run `npm run bench` on yours.
 - **Uniform camera.** The camera zooms both axes together. A chart that zooms only its time axis, like the
-  chart demo, keeps its own range variable and draws in a screen-fixed layer.
+  chart demo, keeps its own range variable, drives it with `attachRangeZoom` and draws in a screen-fixed layer.
 - **Browsers.** Chrome and Edge 99+, Firefox 116+, Safari 16+ (`roundRect`, `fontBoundingBoxAscent`, Pointer
   Events). Without `Intl.Segmenter` text wraps at spaces only. `BlurredView` and `toBlurred` need canvas
   `filter`, which some Safari versions lack; there they draw unblurred. The exact device-pixel bitmap size
