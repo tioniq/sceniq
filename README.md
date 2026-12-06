@@ -302,7 +302,9 @@ when zoomed out that far.
   `wheel: "pan" | "zoom"`, `ctrlWheel`, `minZoom`, `maxZoom`, `keys`, and `shouldPanStart` /
   `shouldHandleWheel` to leave some presses to your own handlers. Optional: `inertia: true` (a drag released
   while moving glides on and slows down) and `doubleClickZoom: true` (double-click or double-tap zooms in about
-  the pointer, Shift zooms out). Touching the view stops a glide or a camera animation. On a surface placed by
+  the pointer, Shift zooms out). Touching the view stops a glide or a camera animation. While a drag pans, views'
+  hover stays where it was (`scene.holdHover()`), so the highlight does not run across everything the drag
+  passes; the release sets it again from where the pointer ended (`holdHover: false` turns that off). On a surface placed by
   `rect` (a minimap), positions are mapped into the surface, and where a surface with controls of its own lies
   on top, it takes the events.
 - Clicks and double-clicks: with `doubleClickZoom` the scene holds a view's click back for a moment

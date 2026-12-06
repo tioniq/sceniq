@@ -427,6 +427,15 @@ export class View extends LiveObject {
   }
 
   /**
+   * Forgets a press in progress, keeping the hover: `pressed` turns false and the release does not
+   * click. The scene calls it when a pan takes over a press (see {@link Scene.holdHover}).
+   */
+  cancelPress(): void {
+    this._downAction = null
+    this._pressed.value = false
+  }
+
+  /**
    * The event with its position mapped into this view's untransformed frame: undoes the scale
    * (including the hover scale while hovered) and the rotation that {@link draw} applies about the
    * centre of the view's bounds. The same event when the view is not transformed.

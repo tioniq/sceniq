@@ -320,6 +320,11 @@ export class Surface implements IDisposable {
     return handled
   }
 
+  /** @internal Called by the scene when a gesture takes over a press: the pressed view lets go of it. */
+  cancelPress(): void {
+    this._previousPointerTarget?.cancelPress()
+  }
+
   /**
    * Calls `callback` every frame with the eased progress from 0 to 1, for `time` milliseconds
    * (default 1000). Disposing the result stops it early.

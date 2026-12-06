@@ -1,4 +1,4 @@
-import { DisposableStore, type Disposiq, type IDisposable } from "@tioniq/disposiq"
+import { DisposableAction, DisposableStore, type Disposiq, type IDisposable } from "@tioniq/disposiq"
 import { createVar, EventDispatcher, type EventObserver, isVariableOf, type Var, type VarOrVal, type Vary } from "@tioniq/eventiq"
 import { createDprVar } from "./device/dpr"
 import { RectBounds } from "./graphics/rect-bounds"
@@ -76,6 +76,12 @@ export class Scene implements IDisposable {
   private _pressPosition: Point = Point.zero
   /** The current press is the second of a double-click: its click is dropped. */
   private _swallowClick = false
+  /** How many holds of {@link holdHover} are in force. */
+  private _hoverHolds = 0
+  /** The last pointer move held back from views, delivered when the hold ends. */
+  private _heldMove: PointerObserveEvent | null = null
+  /** The press under a hold moved past the click slop and was taken from its view. */
+  private _pressTaken = false
   /** Logs what every frame drew to the console. */
   debug = false
 
@@ -392,6 +398,7 @@ export class Scene implements IDisposable {
   private _onPress(position: Point): void {
     this._pressPosition = position
     this._swallowClick = false
+    this._pressTaken = false
     const pending = this._pendingClick
     if (!pending) {
       return
@@ -403,6 +410,43 @@ export class Scene implements IDisposable {
       return
     }
     this._flushPendingClick()
+  }
+
+  /** How far (CSS pixels) a pointer may move between down and up and still click a view. */
+  get clickSlop(): number {
+    return this._clickSlop
+  }
+
+  /**
+   * Keeps views' hover where it is until the result is disposed: pointer moves do not reach views, so
+   * what the pointer passes over does not light up or change the cursor, and nothing repaints for it.
+   * Presses and releases still reach them; a press that moves farther than {@link clickSlop} is taken
+   * from its view (it no longer shows `pressed` and does not click), and a release sets the hover from
+   * where the pointer ended. When the last hold ends without a release, the pointer's last position
+   * sets it.
+   *
+   * `attachZoomPan` holds it while a drag pans the camera (its `holdHover` option), so the item under the
+   * pointer stays highlighted instead of the highlight running across everything the drag passes.
+   */
+  holdHover(): Disposiq {
+    this._hoverHolds++
+    let released = false
+    return new DisposableAction(() => {
+      if (released) {
+        return
+      }
+      released = true
+      this._hoverHolds--
+      if (this._hoverHolds > 0) {
+        return
+      }
+      this._pressTaken = false
+      const held = this._heldMove
+      this._heldMove = null
+      if (held && !this._gesture && !this._disposables.disposed) {
+        this._emitPointer?.("move", held)
+      }
+    })
   }
 
   /**
@@ -477,6 +521,9 @@ export class Scene implements IDisposable {
     }
   }
 
+  /** Sends a pointer event to the surfaces' views; set up with the pointer events. */
+  private _emitPointer: ((type: PointerActionEventType, e: PointerObserveEvent) => void) | null = null
+
   private _initPointerEvents() {
     const deliverClick = (dispatch: () => void) => this._deliverClick(dispatch)
     const emit = (type: PointerActionEventType, e: PointerObserveEvent) => {
@@ -520,6 +567,22 @@ export class Scene implements IDisposable {
       this._context.canvas.style.cursor = this._defaultCursor
     }
 
+    this._emitPointer = emit
+    /** Holds a move back from views while their hover is held; taking the press once it went far enough. */
+    const holdMove = (e: PointerObserveEvent): boolean => {
+      if (this._hoverHolds === 0) {
+        return false
+      }
+      this._heldMove = e
+      if (!this._pressTaken && observer.activePointers.size > 0 && e.viewportPosition.distance(this._pressPosition) > this._clickSlop) {
+        this._pressTaken = true
+        for (const data of this._surfaces) {
+          data.surface.cancelPress()
+        }
+      }
+      return true
+    }
+
     const observer = this._pointerObserver
     // Views see one pointer: the primary one. A second pointer going down starts a gesture (a pinch),
     // which cancels any press in progress; views get input again once every pointer is up.
@@ -531,12 +594,12 @@ export class Scene implements IDisposable {
     }
     this._disposables.add(
       observer.onPointerEnter.subscribe(e => {
-        if (forViews(e)) {
+        if (forViews(e) && !holdMove(e)) {
           emit("enter", e)
         }
       }),
       observer.onPointerMove.subscribe(e => {
-        if (forViews(e)) {
+        if (forViews(e) && !holdMove(e)) {
           emit("move", e)
         }
       }),
@@ -558,18 +621,22 @@ export class Scene implements IDisposable {
       }),
       observer.onPointerUp.subscribe(e => {
         if (forViews(e)) {
+          // The release sets the hover from where the pointer is now, held or not.
+          this._heldMove = null
           emit("up", e)
         }
         endGesture()
       }),
       observer.onPointerCancel.subscribe(e => {
         if (!this._gesture) {
+          this._heldMove = null
           emit("leave", e)
         }
         endGesture()
       }),
       observer.onPointerLeave.subscribe(e => {
         if (e.isPrimary) {
+          this._heldMove = null
           emit("leave", e)
         }
       }),

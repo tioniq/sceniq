@@ -48,6 +48,12 @@ export interface ZoomPanOptions {
   readonly doubleClickZoom?:
     | boolean
     | { readonly factor?: number; readonly duration?: number; readonly suppressClicks?: boolean }
+  /**
+   * Keeps views' hover where it was while a drag pans (see `Scene.holdHover`): the item under the
+   * pointer stays highlighted instead of the highlight running across everything the drag passes, and
+   * the release sets it from where the pointer ended. Default true.
+   */
+  readonly holdHover?: boolean
   /** The clock, in milliseconds. Default `performance.now`; tests pass their own. */
   readonly now?: () => number
 }
@@ -210,8 +216,22 @@ export function attachZoomPan(scene: Scene, surface: Surface, options?: ZoomPanO
     subscriptions.add(camera.addZoomInterceptor(createMinMaxZoomInterceptor(options.minZoom, options.maxZoom)))
   }
 
-  /** The pointer that pans; null when not dragging. */
+  /** The pointer that pans; null when not dragging. Set through {@link setDragPointer}. */
   let dragPointer: number | null = null
+  const holdHover = (options?.holdHover ?? true) && typeof scene.holdHover === "function"
+  let hoverHold: IDisposable | null = null
+  /** Starts or ends a drag; views' hover is held while one is in progress. */
+  const setDragPointer = (pointerId: number | null) => {
+    dragPointer = pointerId
+    if (pointerId !== null && holdHover && !hoverHold) {
+      hoverHold = scene.holdHover()
+    } else if (pointerId === null && hoverHold) {
+      const hold = hoverHold
+      hoverHold = null
+      hold.dispose()
+    }
+  }
+  subscriptions.add({ dispose: () => setDragPointer(null) })
   /** The two pointers of a pinch, at their positions at the previous step. */
   let pinch: { a: number; b: number; positionA: Point; positionB: Point } | null = null
 
@@ -222,7 +242,7 @@ export function attachZoomPan(scene: Scene, surface: Surface, options?: ZoomPanO
     }
     const [[a, positionA], [b, positionB]] = active
     pinch = { a, b, positionA, positionB }
-    dragPointer = null
+    setDragPointer(null)
   }
 
   subscriptions.add(
@@ -248,7 +268,7 @@ export function attachZoomPan(scene: Scene, surface: Surface, options?: ZoomPanO
         return
       }
       const shouldStart = options?.shouldPanStart ? options.shouldPanStart(event) : true
-      dragPointer = shouldStart ? event.pointerId : null
+      setDragPointer(shouldStart ? event.pointerId : null)
     }),
     observer.onPointerMove.subscribe(event => {
       if (pinch) {
@@ -291,7 +311,7 @@ export function attachZoomPan(scene: Scene, surface: Surface, options?: ZoomPanO
     const press = presses.get(event.pointerId)
     presses.delete(event.pointerId)
     if (dragPointer === event.pointerId) {
-      dragPointer = null
+      setDragPointer(null)
       if (!cancelled && !pinch) startGlide()
     }
     if (doubleClick && press && !cancelled && !press.moved && (event.button === 0 || event.pointerType !== "mouse")) {
@@ -316,7 +336,7 @@ export function attachZoomPan(scene: Scene, surface: Surface, options?: ZoomPanO
       pinch = null
       // The finger left down carries on as a drag, so lifting one finger does not jump the view.
       const [remaining] = Array.from(observer.activePointers.keys())
-      dragPointer = panEnabled && remaining !== undefined ? remaining : null
+      setDragPointer(panEnabled && remaining !== undefined ? remaining : null)
     }
   }
   subscriptions.add(
