@@ -70,8 +70,13 @@ export interface RangeZoomOptions {
   readonly maxSpan?: VarOrVal<number>
   /** Whether dragging pans. Default true. */
   readonly pan?: boolean
-  /** Return false to leave a press to someone else (for example, a press on a mark that selects it). */
-  readonly shouldPanStart?: (event: PointerObserveEvent) => boolean
+  /**
+   * Return false to leave a press to someone else (for example, a press on a mark that selects it). It
+   * gets the pointer event (`viewportPosition` in CSS pixels from the canvas) and the value of the
+   * range under the pointer, ready for hit-testing your own content:
+   * `shouldPanStart: (e, value) => !marks.some(m => m.row === rowAt(e.viewportPosition.y) && m.start <= value && value <= m.end)`.
+   */
+  readonly shouldPanStart?: (event: PointerObserveEvent, value: number) => boolean
   /** What the plain wheel does. Default `"zoom"`, about the pointer. `"pan"` moves along the axis. */
   readonly wheel?: WheelAction
   /** What the wheel does with Ctrl or Meta held, which is also how browsers report trackpad pinches. Default `"zoom"`. */
@@ -219,6 +224,10 @@ export function attachRangeZoom(scene: Scene, range: TweenTarget<Range>, options
   const ratioAt = (pixel: number) => {
     const p = pixels()
     return (pixel - p.start) / Math.max(1, p.end - p.start)
+  }
+  const valueAtPixel = (pixel: number) => {
+    const current = range.value
+    return current.start + ratioAt(pixel) * (current.end - current.start)
   }
   const spanLimits = () => {
     const l = limits()
@@ -457,7 +466,9 @@ export function attachRangeZoom(scene: Scene, range: TweenTarget<Range>, options
       if (event.pointerType === "mouse" && event.button !== 0 && event.button !== 1) {
         return
       }
-      const shouldStart = options?.shouldPanStart ? options.shouldPanStart(event) : true
+      const shouldStart = options?.shouldPanStart
+        ? options.shouldPanStart(event, valueAtPixel(along(event.viewportPosition)))
+        : true
       setDragPointer(shouldStart ? event.pointerId : null)
     }),
     observer.onPointerMove.subscribe(event => {
@@ -597,10 +608,7 @@ export function attachRangeZoom(scene: Scene, range: TweenTarget<Range>, options
       }
     },
     stop: idle,
-    valueAt(pixel: number) {
-      const current = range.value
-      return current.start + ratioAt(pixel) * (current.end - current.start)
-    },
+    valueAt: valueAtPixel,
     pixelOf(value: number) {
       const current = range.value
       const p = pixels()

@@ -191,3 +191,21 @@ describe("attachZoomPan: double-click zoom", () => {
     expect(c.camera.currentZoom.value).toBe(1)
   })
 })
+
+describe("attachZoomPan: shouldPanStart", () => {
+  it("gets the pressed point in world units, to hit-test content with", () => {
+    const worlds: Point[] = []
+    const c = controls({ shouldPanStart: (_, world) => (worlds.push(world), world.x > 150) })
+    c.camera.zoomTo(2)
+    c.fire("pointerdown", { x: 100, y: 60 })
+    c.fire("pointermove", { x: 140, y: 60 })
+    c.fire("pointerup", { x: 140, y: 60 })
+    // At zoom 2 about the origin, CSS pixel (100, 60) is world (50, 30): left to someone else.
+    expect(worlds[0].x).toBeCloseTo(50)
+    expect(worlds[0].y).toBeCloseTo(30)
+    expect(c.camera.matrix.e).toBe(0)
+    c.fire("pointerdown", { x: 400, y: 60 })
+    c.fire("pointermove", { x: 420, y: 60 })
+    expect(c.camera.matrix.e).toBe(20)
+  })
+})

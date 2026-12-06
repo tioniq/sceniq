@@ -196,7 +196,13 @@ describe("attachRangeZoom: pointers", () => {
   })
 
   it("leaves a press to someone else when shouldPanStart says so, and reports dragging", () => {
-    const c = controls({ shouldPanStart: event => event.viewportPosition.y < 200 })
+    const values: number[] = []
+    const c = controls({
+      shouldPanStart: (event, value) => {
+        values.push(value)
+        return event.viewportPosition.y < 200
+      },
+    })
     const states: boolean[] = []
     c.zoom.dragging.subscribe(value => states.push(value))
     c.fire("pointerdown", { x: 100, y: 250 })
@@ -205,6 +211,8 @@ describe("attachRangeZoom: pointers", () => {
     expect(c.range.value).toEqual({ start: 0, end: 100 })
     drag(c, 150)
     expect(states).toEqual([false, true, false])
+    // The value under each press: x 100 of 400 is a quarter of 0 to 100.
+    expect(values).toEqual([25, 25])
   })
 
   it("pinches about the fingers' midpoint", () => {

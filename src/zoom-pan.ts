@@ -15,8 +15,13 @@ export type WheelAction = "pan" | "zoom" | "none"
 export interface ZoomPanOptions {
   /** Whether dragging pans. Default true. */
   readonly pan?: boolean
-  /** Return false to leave a press to someone else (for example, a press on a draggable node). */
-  readonly shouldPanStart?: (event: PointerObserveEvent) => boolean
+  /**
+   * Return false to leave a press to someone else (for example, a press on a draggable node). It gets
+   * the pointer event (`viewportPosition` in CSS pixels from the canvas) and the pressed point in world
+   * units, ready for hit-testing your own content:
+   * `shouldPanStart: (_, world) => !nodes.some(node => node.bounds.contains(world))`.
+   */
+  readonly shouldPanStart?: (event: PointerObserveEvent, world: Point) => boolean
   /** What the plain wheel does. Default `"pan"` (Shift swaps the axes); `"zoom"` zooms about the pointer. */
   readonly wheel?: WheelAction
   /** What the wheel does with Ctrl or Meta held, which is also how browsers report trackpad pinches. Default `"zoom"`. */
@@ -300,7 +305,9 @@ export function attachZoomPan(scene: Scene, surface: Surface, options?: ZoomPanO
       if (event.pointerType === "mouse" && event.button !== 0 && event.button !== 1) {
         return
       }
-      const shouldStart = options?.shouldPanStart ? options.shouldPanStart(event) : true
+      const shouldStart = options?.shouldPanStart
+        ? options.shouldPanStart(event, camera.cssToWorld(toSurface(event.viewportPosition) ?? event.viewportPosition))
+        : true
       setDragPointer(shouldStart ? event.pointerId : null)
     }),
     observer.onPointerMove.subscribe(event => {
