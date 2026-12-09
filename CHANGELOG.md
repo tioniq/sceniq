@@ -5,6 +5,27 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.0] - 2026-12-09
+
+### Added
+
+- **`ViewportCache`**, a drawable for content too costly to paint on every frame of a pan (a map's coasts,
+  rivers and borders): painted once into a bitmap covering the screen and a margin, slid and stretched while
+  the camera moves, and painted afresh, pixel for pixel, when the view leaves the margin, zooms past
+  `stretch`, or comes to rest (a `moving` variable turning false, or `settleDelay` after the last camera
+  change). `refresh()` and `dispose()`.
+- **`SceneOptions.maxPixelRatio`** (a number or a variable): the most device pixels per CSS pixel the scene
+  draws with, whatever the screen's ratio. Cameras, surfaces and screen-fixed layers follow the capped ratio;
+  an export's scale multiplies it.
+- **`scene.drawNow()`**: draws a changed scene at once instead of in the next animation frame, for a host
+  that moves its own DOM over the canvas in its own frame.
+
+### Fixed
+
+- `camera.setMatrix` without zoom limits took a matrix exactly only most of the time: `limitZoom` divides and
+  multiplies by the current zoom, and a last-bit difference rescaled the matrix about the screen's middle.
+  Only a real limit now moves it.
+
 ## [0.2.2] - 2026-12-06
 
 ### Fixed
