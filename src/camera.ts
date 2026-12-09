@@ -254,7 +254,8 @@ export class Camera implements IDisposable {
     let next = DOMMatrix.fromMatrix(matrix)
     const wanted = Math.hypot(next.a, next.b) / this._dpr.value
     const allowed = this.limitZoom(wanted)
-    if (allowed !== wanted && wanted > 0) {
+    // Only a real limit moves the matrix: `current * (wanted / current)` can differ from `wanted` in its last bit.
+    if (wanted > 0 && Math.abs(allowed - wanted) > wanted * 1e-12) {
       const scale = allowed / wanted
       const canvas = this._context.canvas
       const cx = canvas.width / 2

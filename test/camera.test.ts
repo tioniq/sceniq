@@ -116,6 +116,15 @@ describe("Camera zoom semantics", () => {
     expect(camera.matrix.a).toBeCloseTo(3)
   })
 
+  it("setMatrix without zoom limits takes the matrix exactly, at any zoom", () => {
+    const camera = new Camera(fakeContext(), { dpr: createVar(2) })
+    for (const scale of [0.1, 1 / 3, 7.3, 1234.5678]) {
+      const matrix = new DOMMatrix([scale, 0, 0, scale, -1234.567 * scale, -89.1 * scale])
+      camera.setMatrix(matrix)
+      expect([camera.matrix.a, camera.matrix.e, camera.matrix.f]).toEqual([matrix.a, matrix.e, matrix.f])
+    }
+  })
+
   it("keeps currentZoom when the device pixel ratio changes", () => {
     const dpr = createVar(1)
     const camera = new Camera(fakeContext(), { dpr })

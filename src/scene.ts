@@ -1,5 +1,5 @@
 import { DisposableAction, DisposableStore, type Disposiq, type IDisposable } from "@tioniq/disposiq"
-import { createVar, EventDispatcher, type EventObserver, isVariableOf, type Var, type VarOrVal, type Vary } from "@tioniq/eventiq"
+import { createConst, createVar, EventDispatcher, type EventObserver, isVariableOf, type Var, type VarOrVal, type Vary } from "@tioniq/eventiq"
 import { createDprVar } from "./device/dpr"
 import { RectBounds } from "./graphics/rect-bounds"
 import { Point } from "./geo/point"
@@ -35,6 +35,13 @@ export interface SceneOptions {
   readonly clickSlop?: number
   /** See {@link Scene.clickDelay}. Default 0: clicks are delivered at once. */
   readonly clickDelay?: number
+  /**
+   * The most device pixels the scene draws per CSS pixel, whatever the screen's ratio: a phone at 3×
+   * capped at 2 holds less than half the bitmap memory, for pictures and fills that look the same. The
+   * canvas is then stretched by the browser to the screen. A variable is followed. Default: no cap.
+   * An export's scale (`toBlob`, `toDataURL`) multiplies the capped ratio.
+   */
+  readonly maxPixelRatio?: VarOrVal<number>
 }
 
 /** A second press this close (CSS pixels) to a held click makes a double-click. */
@@ -107,13 +114,18 @@ export class Scene implements IDisposable {
     this._disposables.add(this._measurer)
     const dprVar = createDprVar()
     this._disposables.add(dprVar.changeSubscription)
+    const cap = options?.maxPixelRatio
+    const screenRatio: Var<number> =
+      cap === undefined
+        ? dprVar.variable
+        : dprVar.variable.with(isVariableOf<number>(cap) ? cap : createConst(cap)).map(([dpr, most]) => (most > 0 ? Math.min(dpr, most) : dpr))
     // Everything that follows the DPR (canvas size, cameras, screen-fixed layers) follows an export's
     // scale too, so an export draws the same picture with more pixels.
-    this._dpr = dprVar.variable.with(this._exportScale).map(([dpr, scale]) => dpr * scale)
+    this._dpr = screenRatio.with(this._exportScale).map(([dpr, scale]) => dpr * scale)
     // Whole device pixels, rounded once: the canvas, the surfaces over the whole scene and the
     // composite all use this size, so at 125% or 150% nothing is resampled by a fraction of a pixel.
     this._size = this._measurer.size
-      .with(this._measurer.deviceSize, dprVar.variable, this._exportScale)
+      .with(this._measurer.deviceSize, screenRatio, this._exportScale)
       .map(([css, device, dpr, exportScale]) => bitmapSize(css, device, dpr, exportScale))
     this._size
       .subscribe(size => {
@@ -458,6 +470,15 @@ export class Scene implements IDisposable {
   redraw(): void {
     this._dirty = true
     this._scheduler.scheduleUpdate()
+  }
+
+  /**
+   * Draws the frame now instead of in the next animation frame, if anything changed since the last one.
+   * For a host that moves its own DOM over the canvas in its own frame (markers, an SVG overlay) and
+   * needs the canvas to change in the same frame; a scene left alone draws on the scheduler as usual.
+   */
+  drawNow(): void {
+    this._draw()
   }
 
   addExternalPointerElement(element: HTMLElement, options?: AddExternalElementOptions): Disposiq {

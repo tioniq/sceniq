@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { createVar, type Vary } from "@tioniq/eventiq"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { Point } from "../src/geo/point"
 import { Size } from "../src/geo/size"
@@ -56,7 +57,7 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-function setup(dpr: number, element = document.createElement("canvas")) {
+function setup(dpr: number, element = document.createElement("canvas"), maxPixelRatio?: number | Vary<number>) {
   vi.spyOn(window, "devicePixelRatio", "get").mockReturnValue(dpr)
   const resize = fakeResizeObserver()
   const calls: DrawCall[] = []
@@ -65,7 +66,7 @@ function setup(dpr: number, element = document.createElement("canvas")) {
   } as never)
   Object.defineProperty(element, "offsetWidth", { value: 333, configurable: true })
   Object.defineProperty(element, "offsetHeight", { value: 201, configurable: true })
-  const scene = new Scene(element.getContext("2d")!, { scheduler: new FrameScheduler({ requestFrame: () => {} }) })
+  const scene = new Scene(element.getContext("2d")!, { scheduler: new FrameScheduler({ requestFrame: () => {} }), maxPixelRatio })
   const surface = scene.createSurface()
   surface.createLayer().add(new View({ size: new Size(10, 10) }))
   return { element, scene, surface, resize, calls }
@@ -96,6 +97,49 @@ describe("fractional device pixel ratio", () => {
     resize(new Size(333.33, 201), new Size(500, 302))
     expect(element.width).toBe(500)
     expect(element.height).toBe(302)
+    scene.dispose()
+  })
+})
+
+describe("maxPixelRatio", () => {
+  it("caps the ratio the canvas, surfaces and cameras use, follows a variable, and ignores the device size it disagrees with", () => {
+    const cap = createVar(2)
+    const { element, scene, surface, resize } = setup(3, document.createElement("canvas"), cap)
+    expect(scene.dpr.value).toBe(2)
+    expect(surface.dpr.value).toBe(2)
+    expect(element.width).toBe(666)
+    resize(new Size(333, 201), new Size(999, 603))
+    expect(element.width).toBe(666)
+    expect(element.height).toBe(402)
+    cap.value = 4
+    expect(scene.dpr.value).toBe(3)
+    expect(element.width).toBe(999)
+    scene.dispose()
+  })
+
+  it("leaves a ratio under the cap alone", () => {
+    const { element, scene } = setup(1.5, document.createElement("canvas"), 2)
+    expect(scene.dpr.value).toBe(1.5)
+    expect(element.width).toBe(499)
+    scene.dispose()
+  })
+})
+
+describe("drawNow", () => {
+  it("draws a changed scene at once, without waiting for the scheduler's frame, and nothing when unchanged", () => {
+    const { scene, surface, calls } = setup(1)
+    // The layer added in setup waits for a frame the test's scheduler never gives.
+    scene.drawNow()
+    expect(calls.length).toBeGreaterThan(0)
+    calls.length = 0
+    scene.drawNow()
+    expect(calls).toHaveLength(0)
+    surface.camera.setMatrix(new DOMMatrix([2, 0, 0, 2, 5, 5]))
+    scene.drawNow()
+    expect(calls.length).toBeGreaterThan(0)
+    calls.length = 0
+    scene.drawNow()
+    expect(calls).toHaveLength(0)
     scene.dispose()
   })
 })

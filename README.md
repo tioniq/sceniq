@@ -160,6 +160,11 @@ Scene        owns the <canvas>: size, device pixel ratio, pointer and keyboard i
   instead, and a layer that drew nothing is not copied at all. `bitmap: "always"` keeps a layer in its bitmap
   (for views that erase or blend with what lies below them); `bitmap: "never"` paints a cheap layer straight
   into the surface every time.
+- `new Scene(context, { maxPixelRatio: 2 })` caps the device pixels per CSS pixel the scene draws with: a
+  phone at 3× then holds less than half the bitmap memory, and the browser stretches the canvas to the screen.
+- `scene.drawNow()` draws a changed scene at once instead of in the next frame. A host that moves its own DOM
+  over the canvas (markers, an SVG overlay) in its own animation frame calls it after setting the camera, so
+  the canvas and the DOM never part by a frame.
 
 ### Clipped and scrolled layers
 
@@ -277,6 +282,13 @@ lets keep their last layout.
   releases `high` when zoomed out. A `LevelOfDetailRegistry` caps how many are alive.
 - **`CachedView({ child })`** draws its child once into a bitmap and reuses it until the child changes. The
   bitmap follows the device pixel ratio and the camera's zoom (in steps of √2), so it stays sharp.
+- **`ViewportCache({ paint, margin, stretch, moving })`** is for content too costly to paint every frame of a
+  pan, such as a continent's coasts and rivers: it paints the screen and a margin round it (`margin`, a share
+  of the screen, default 0.25) into one bitmap at the screen's device pixels, slides and stretches that bitmap
+  while the camera moves, and paints afresh when the view leaves the margin, zooms past `stretch` (default
+  1.6) either way, or comes to rest: when the `moving` variable turns false, or `settleDelay` ms (default 150)
+  after the camera's last change. At rest it lands on the screen pixel for pixel. `paint(context, area,
+  pixelsPerUnit)` draws in world units; `refresh()` says the content changed; `dispose()` frees the bitmap.
 
 ### Many small objects: `ShapeBatch`
 
@@ -560,7 +572,7 @@ built again before each publish).
 | Camera | `Camera` (`fitBounds`, `flyTo`, `setView`, `cssToWorld`), `attachZoomPan`, `createMinMaxZoomInterceptor`, `addPanInterceptor`, `createBoundsPanInterceptor`, `attachRangeZoom`, `clampRange` |
 | Input | `PointerObserver`, `KeyboardObserver`, `PointerActionEvent`, `pinchStep`, `wheelZoomFactor` |
 | Views | `View`, `Drawable`, `TextView`, `ImageView`, `PathView` (`CurveView`), `RoundedRectangleView`, `LineView`, `HexagonView`, `TriangleView`, `ArrowView`, `ButtonView`, `AsyncView`, `BlurredView`, `StrokeRectangleView` |
-| Level of detail | `CachedView`, `ZoomLevelView`, `LevelOfDetailView`, `LevelOfDetailRegistry` |
+| Level of detail | `CachedView`, `ViewportCache`, `ZoomLevelView`, `LevelOfDetailView`, `LevelOfDetailRegistry` |
 | Many objects | `ShapeBatch`, `shapeKinds` |
 | Labels | `LabelPlacer`, `placeLabels` |
 | Diagnostics | `Scene.onFrame`, `FrameStatsMonitor`, `scene.toBlob`, `scene.toDataURL` |

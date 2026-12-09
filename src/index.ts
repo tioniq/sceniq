@@ -131,6 +131,7 @@ export { BackgroundBlur, type BackgroundBlurOptions } from "./drawables/blur/bac
 export { AsyncView, type AsyncViewOptions } from "./async/async-view"
 export { BlurredView, type BlurredViewOptions } from "./blurred-view"
 export { CachedView, type CachedViewOptions, cacheScaleFor } from "./cached-view"
+export { ViewportCache, type ViewportCacheOptions, type ViewportPaint } from "./viewport-cache"
 export {
   LevelOfDetailView,
   LevelOfDetailRegistry,
